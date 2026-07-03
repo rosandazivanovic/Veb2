@@ -158,6 +158,32 @@ select {
             text-decoration: underline;
         }
 
+.auth-submit-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 0.5rem;
+    transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+    .auth-submit-btn:hover {
+        background: var(--surface-2);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+    }
+
+    .auth-submit-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+
 /* FORMS */
 .form-group {
     margin-bottom: 1rem;

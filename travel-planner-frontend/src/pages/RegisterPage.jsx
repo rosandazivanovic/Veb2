@@ -89,7 +89,7 @@ export default function RegisterPage() {
                         />
                         {errors.password && <span className="error">{errors.password}</span>}
                     </div>
-                    <button type="submit" disabled={loading}>
+                    <button type="submit" className="auth-submit-btn" disabled={loading}>
                         {loading ? 'Registracija...' : 'Registruj se'}
                     </button>
                 </form>
