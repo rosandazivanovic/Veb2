@@ -180,5 +180,15 @@ namespace TravelService.Services
                 CreatedAt = plan.CreatedAt
             };
         }
+
+        public async Task<string?> CheckSharedAccess(int planId, string token)
+        {
+            var shared = await _context.SharedPlans
+                .FirstOrDefaultAsync(s => s.Token == token
+                    && s.TravelPlanId == planId
+                    && s.ExpiresAt > DateTime.UtcNow);
+            return shared?.AccessType;
+        }
+
     }
 }

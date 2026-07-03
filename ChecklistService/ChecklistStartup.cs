@@ -53,6 +53,13 @@ namespace ChecklistService
                 });
 
             services.AddAuthorization();
+            services.AddHttpClient("TravelService", c =>
+            {
+                c.BaseAddress = new Uri(_configuration["Services:TravelServiceUrl"]!);
+            });
+
+            services.AddScoped<global::ChecklistService.Filters.PlanAccessFilter>();
+
             services.AddControllers();
         }
 

@@ -18,6 +18,7 @@ namespace ChecklistService.Controllers
         }
 
         [HttpGet]
+        [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> GetAll(int planId)
         {
             var items = await _service.GetAll(planId);
@@ -25,6 +26,7 @@ namespace ChecklistService.Controllers
         }
 
         [HttpPost]
+        [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Create(int planId, [FromBody] CreateChecklistItemDto dto)
         {
             if (!ModelState.IsValid)
@@ -35,6 +37,7 @@ namespace ChecklistService.Controllers
         }
 
         [HttpPatch("{id}/toggle")]
+        [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Toggle(int id)
         {
             var item = await _service.Toggle(id);
@@ -43,6 +46,7 @@ namespace ChecklistService.Controllers
         }
 
         [HttpDelete("{id}")]
+        [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Delete(int id)
         {
             var result = await _service.Delete(id);

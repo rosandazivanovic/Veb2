@@ -1,8 +1,10 @@
 ﻿using ExpenseService.Data;
+using ExpenseService.Filters;
 using ExpenseService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using System.Fabric.Query;
 using System.Text;
 
 namespace ExpenseService
@@ -53,6 +55,13 @@ namespace ExpenseService
                 });
 
             services.AddAuthorization();
+            services.AddHttpClient("TravelService", c =>
+            {
+                c.BaseAddress = new Uri(_configuration["Services:TravelServiceUrl"]!);
+            });
+
+            services.AddScoped<global::ExpenseService.Filters.PlanAccessFilter>();
+
             services.AddControllers();
         }
 

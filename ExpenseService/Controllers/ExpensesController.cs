@@ -18,6 +18,7 @@ namespace ExpenseService.Controllers
         }
 
         [HttpGet]
+        [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> GetAll(int planId)
         {
             var expenses = await _service.GetAll(planId);
@@ -25,6 +26,7 @@ namespace ExpenseService.Controllers
         }
 
         [HttpPost]
+        [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Create(int planId, [FromBody] CreateExpenseDto dto)
         {
             if (!ModelState.IsValid)
@@ -38,6 +40,7 @@ namespace ExpenseService.Controllers
         }
 
         [HttpPut("{id}")]
+        [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Update(int id, [FromBody] CreateExpenseDto dto)
         {
             if (!ModelState.IsValid)
@@ -52,6 +55,7 @@ namespace ExpenseService.Controllers
         }
 
         [HttpDelete("{id}")]
+        [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
         public async Task<IActionResult> Delete(int id)
         {
             var result = await _service.Delete(id);

@@ -99,5 +99,32 @@ namespace TravelService.Controllers
             await _service.DeleteAllForUser(userId);
             return NoContent();
         }
+
+        [HttpGet("{id}/access-check")]
+        [AllowAnonymous]
+        public async Task<IActionResult> CheckAccess(int id)
+        {
+            var sharedToken = Request.Headers["X-Shared-Token"].ToString();
+
+            if (User?.Identity?.IsAuthenticated == true)
+            {
+                var role = GetUserRole();
+                if (role == "admin") return Ok(new { hasAccess = true, canEdit = true });
+
+                var userId = GetUserId();
+                var plan = await _service.GetById(id, userId, role);
+                var ownsPlan = plan != null;
+                return Ok(new { hasAccess = ownsPlan, canEdit = ownsPlan });
+            }
+
+            if (!string.IsNullOrWhiteSpace(sharedToken))
+            {
+                var accessType = await _service.CheckSharedAccess(id, sharedToken);
+                if (accessType == null) return Ok(new { hasAccess = false, canEdit = false });
+                return Ok(new { hasAccess = true, canEdit = accessType == "EDIT" });
+            }
+
+            return Ok(new { hasAccess = false, canEdit = false });
+        }
     }
 }
