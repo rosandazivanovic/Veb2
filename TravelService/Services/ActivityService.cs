@@ -43,9 +43,9 @@ namespace TravelService.Services
             return MapToDto(activity);
         }
 
-        public async Task<ActivityResponseDto?> Update(int id, CreateActivityDto dto)
+        public async Task<ActivityResponseDto?> Update(int planId, int id, CreateActivityDto dto)
         {
-            var activity = await _context.Activities.FindAsync(id);
+            var activity = await _context.Activities.FirstOrDefaultAsync(a => a.Id == id && a.TravelPlanId == planId);
             if (activity == null) return null;
 
             activity.Name = dto.Name;
@@ -60,9 +60,9 @@ namespace TravelService.Services
             return MapToDto(activity);
         }
 
-        public async Task<bool> Delete(int id)
+        public async Task<bool> Delete(int planId, int id)
         {
-            var activity = await _context.Activities.FindAsync(id);
+            var activity = await _context.Activities.FirstOrDefaultAsync(a => a.Id == id && a.TravelPlanId == planId);
             if (activity == null) return false;
 
             _context.Activities.Remove(activity);

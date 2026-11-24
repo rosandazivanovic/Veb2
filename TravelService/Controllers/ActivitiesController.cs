@@ -40,7 +40,7 @@ namespace TravelService.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] CreateActivityDto dto)
+        public async Task<IActionResult> Update(int planId, int id, [FromBody] CreateActivityDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -48,15 +48,15 @@ namespace TravelService.Controllers
             if (dto.EstimatedCost < 0)
                 return BadRequest(new { message = "Procijenjeni trošak ne može biti negativan." });
 
-            var activity = await _service.Update(id, dto);
+            var activity = await _service.Update(planId, id, dto);
             if (activity == null) return NotFound();
             return Ok(activity);
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int planId, int id)
         {
-            var result = await _service.Delete(id);
+            var result = await _service.Delete(planId, id);
             if (!result) return NotFound();
             return NoContent();
         }

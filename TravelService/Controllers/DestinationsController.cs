@@ -40,7 +40,7 @@ namespace TravelService.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] CreateDestinationDto dto)
+        public async Task<IActionResult> Update(int planId, int id, [FromBody] CreateDestinationDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -48,15 +48,15 @@ namespace TravelService.Controllers
             if (dto.DepartureDate < dto.ArrivalDate)
                 return BadRequest(new { message = "Datum odlaska ne može biti prije datuma dolaska." });
 
-            var destination = await _service.Update(id, dto);
+            var destination = await _service.Update(planId, id, dto);
             if (destination == null) return NotFound();
             return Ok(destination);
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int planId, int id)
         {
-            var result = await _service.Delete(id);
+            var result = await _service.Delete(planId, id);
             if (!result) return NotFound();
             return NoContent();
         }

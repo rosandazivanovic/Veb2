@@ -74,7 +74,8 @@ namespace UserService
             {
                 var context = scope.ServiceProvider.GetRequiredService<UserDbContext>();
                 context.Database.Migrate();
-                DbSeeder.SeedAdminAsync(context).GetAwaiter().GetResult();
+                var seederLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
+                DbSeeder.SeedAdminAsync(context, _configuration, seederLogger).GetAwaiter().GetResult();
             }
         }
     }

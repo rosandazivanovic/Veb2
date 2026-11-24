@@ -81,9 +81,16 @@ namespace TravelService.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _service.Delete(id, GetUserId(), GetUserRole());
-            if (!result) return NotFound();
-            return NoContent();
+            try
+            {
+                var result = await _service.Delete(id, GetUserId(), GetUserRole());
+                if (!result) return NotFound();
+                return NoContent();
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, plan nije obrisan. Pokušajte ponovo." });
+            }
         }
 
         [HttpDelete("internal/by-user/{userId}")]
@@ -93,11 +100,18 @@ namespace TravelService.Controllers
             var secret = Request.Headers["X-Internal-Secret"].ToString();
             var expected = config["InternalServiceSecret"];
 
-            if (string.IsNullOrEmpty(expected) || secret != expected)
+            if (!global::TravelService.Security.InternalSecret.IsValid(secret, expected))
                 return Unauthorized();
 
-            await _service.DeleteAllForUser(userId);
-            return NoContent();
+            try
+            {
+                await _service.DeleteAllForUser(userId);
+                return NoContent();
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo. Pokušajte ponovo." });
+            }
         }
 
         [HttpGet("{id}/access-check")]

@@ -41,7 +41,7 @@ namespace ExpenseService.Controllers
 
         [HttpPut("{id}")]
         [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
-        public async Task<IActionResult> Update(int id, [FromBody] CreateExpenseDto dto)
+        public async Task<IActionResult> Update(int planId, int id, [FromBody] CreateExpenseDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -49,16 +49,16 @@ namespace ExpenseService.Controllers
             if (dto.Amount < 0)
                 return BadRequest(new { message = "Iznos troška ne može biti negativan." });
 
-            var expense = await _service.Update(id, dto);
+            var expense = await _service.Update(planId, id, dto);
             if (expense == null) return NotFound();
             return Ok(expense);
         }
 
         [HttpDelete("{id}")]
         [TypeFilter(typeof(global::ExpenseService.Filters.PlanAccessFilter))]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int planId, int id)
         {
-            var result = await _service.Delete(id);
+            var result = await _service.Delete(planId, id);
             if (!result) return NotFound();
             return NoContent();
         }
@@ -70,7 +70,7 @@ namespace ExpenseService.Controllers
             var secret = Request.Headers["X-Internal-Secret"].ToString();
             var expected = config["InternalServiceSecret"];
 
-            if (string.IsNullOrEmpty(expected) || secret != expected)
+            if (!global::ExpenseService.Security.InternalSecret.IsValid(secret, expected))
                 return Unauthorized();
 
             await _service.DeleteAllForPlan(planId);
@@ -84,7 +84,7 @@ namespace ExpenseService.Controllers
             var secret = Request.Headers["X-Internal-Secret"].ToString();
             var expected = config["InternalServiceSecret"];
 
-            if (string.IsNullOrEmpty(expected) || secret != expected)
+            if (!global::ExpenseService.Security.InternalSecret.IsValid(secret, expected))
                 return Unauthorized();
 
             var total = await _service.GetTotalSpent(planId);

@@ -38,18 +38,18 @@ namespace ChecklistService.Controllers
 
         [HttpPatch("{id}/toggle")]
         [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
-        public async Task<IActionResult> Toggle(int id)
+        public async Task<IActionResult> Toggle(int planId, int id)
         {
-            var item = await _service.Toggle(id);
+            var item = await _service.Toggle(planId, id);
             if (item == null) return NotFound();
             return Ok(item);
         }
 
         [HttpDelete("{id}")]
         [TypeFilter(typeof(global::ChecklistService.Filters.PlanAccessFilter))]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int planId, int id)
         {
-            var result = await _service.Delete(id);
+            var result = await _service.Delete(planId, id);
             if (!result) return NotFound();
             return NoContent();
         }
@@ -61,7 +61,7 @@ namespace ChecklistService.Controllers
             var secret = Request.Headers["X-Internal-Secret"].ToString();
             var expected = config["InternalServiceSecret"];
 
-            if (string.IsNullOrEmpty(expected) || secret != expected)
+            if (!global::ChecklistService.Security.InternalSecret.IsValid(secret, expected))
                 return Unauthorized();
 
             await _service.DeleteAllForPlan(planId);

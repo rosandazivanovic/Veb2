@@ -71,11 +71,15 @@ namespace UserService.Services
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
             if (user == null) return false;
 
-            var request = new HttpRequestMessage(HttpMethod.Delete,
+            using var request = new HttpRequestMessage(HttpMethod.Delete,
                 $"{_config["TravelServiceUrl"]}/api/travel-plans/internal/by-user/{id}");
             request.Headers.Add("X-Internal-Secret", _config["InternalServiceSecret"]);
 
-            await _httpClient.SendAsync(request);
+            // Korisnik se briše tek kad TravelService potvrdi brisanje njegovih podataka.
+            using var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException(
+                    $"TravelService je vratio {(int)response.StatusCode} pri brisanju podataka korisnika {id}.");
 
             _context.Users.Remove(user);
             await _context.SaveChangesAsync();

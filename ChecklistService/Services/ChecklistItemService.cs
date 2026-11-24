@@ -36,9 +36,9 @@ namespace ChecklistService.Services
             return MapToDto(item);
         }
 
-        public async Task<ChecklistItemResponseDto?> Toggle(int id)
+        public async Task<ChecklistItemResponseDto?> Toggle(int planId, int id)
         {
-            var item = await _context.ChecklistItems.FindAsync(id);
+            var item = await _context.ChecklistItems.FirstOrDefaultAsync(i => i.Id == id && i.TravelPlanId == planId);
             if (item == null) return null;
 
             item.IsCompleted = !item.IsCompleted;
@@ -46,9 +46,9 @@ namespace ChecklistService.Services
             return MapToDto(item);
         }
 
-        public async Task<bool> Delete(int id)
+        public async Task<bool> Delete(int planId, int id)
         {
-            var item = await _context.ChecklistItems.FindAsync(id);
+            var item = await _context.ChecklistItems.FirstOrDefaultAsync(i => i.Id == id && i.TravelPlanId == planId);
             if (item == null) return false;
 
             _context.ChecklistItems.Remove(item);

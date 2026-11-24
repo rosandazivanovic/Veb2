@@ -4,9 +4,10 @@ obj/
 *.user
 **/appsettings.json
 **/appsettings.Development.json
-frontend/.env
-frontend/node_modules/
-frontend/dist/
+travel-planner-frontend/.env
+travel-planner-frontend/.env.local
+**/node_modules/
+**/dist/
 *.suo
 .vscode/
 *.pfx

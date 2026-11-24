@@ -11,10 +11,12 @@ namespace TravelService.Controllers
     public class PdfController : ControllerBase
     {
         private readonly PdfService _pdfService;
+        private readonly ILogger<PdfController> _logger;
 
-        public PdfController(PdfService pdfService)
+        public PdfController(PdfService pdfService, ILogger<PdfController> logger)
         {
             _pdfService = pdfService;
+            _logger = logger;
         }
 
         private int GetUserId() =>
@@ -28,7 +30,8 @@ namespace TravelService.Controllers
         {
             try
             {
-                var bytes = await _pdfService.GeneratePlanPdfAsync(id, GetUserId(), GetUserRole());
+                var authHeader = Request.Headers.Authorization.ToString();
+                var bytes = await _pdfService.GeneratePlanPdfAsync(id, GetUserId(), GetUserRole(), authHeader);
                 if (bytes == null)
                     return NotFound(new { message = "Plan putovanja nije pronađen." });
 
@@ -36,10 +39,9 @@ namespace TravelService.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = ex.Message, stackTrace = ex.StackTrace });
+                _logger.LogError(ex, "Greška pri generisanju PDF-a za plan {PlanId}", id);
+                return StatusCode(500, new { message = "Greška pri generisanju PDF-a." });
             }
         }
-
-
     }
 }
