@@ -35,6 +35,10 @@ namespace TravelService.Controllers
             if (dto.EstimatedCost < 0)
                 return BadRequest(new { message = "Procijenjeni trošak ne može biti negativan." });
 
+            var dateError = await _service.ValidateDates(planId, dto.Date);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
+
             var activity = await _service.Create(planId, dto);
             return CreatedAtAction(nameof(GetAll), new { planId }, activity);
         }
@@ -47,6 +51,10 @@ namespace TravelService.Controllers
 
             if (dto.EstimatedCost < 0)
                 return BadRequest(new { message = "Procijenjeni trošak ne može biti negativan." });
+
+            var dateError = await _service.ValidateDates(planId, dto.Date);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
 
             var activity = await _service.Update(planId, id, dto);
             if (activity == null) return NotFound();

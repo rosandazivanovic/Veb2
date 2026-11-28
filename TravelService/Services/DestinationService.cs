@@ -24,6 +24,9 @@ namespace TravelService.Services
                 .ToListAsync();
         }
 
+        public Task<string?> ValidateDates(int planId, DateTime arrival, DateTime departure) =>
+            PlanDateRange.ValidateAsync(_context, planId, arrival, departure);
+
         public async Task<DestinationResponseDto> Create(int planId, CreateDestinationDto dto)
         {
             var destination = new Destination

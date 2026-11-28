@@ -50,8 +50,17 @@ namespace UserService.Data
                 CreatedAt = DateTime.UtcNow
             });
 
-            await context.SaveChangesAsync();
-            logger.LogInformation("Kreiran je početni admin nalog ({Email}).", email);
+            try
+            {
+                await context.SaveChangesAsync();
+                logger.LogInformation("Kreiran je početni admin nalog ({Email}).", email);
+            }
+            catch (DbUpdateException ex)
+            {
+                // Više instanci servisa se pokreće istovremeno: druga je već upisala admina
+                // (jedinstveni indeks na Email). To nije greška, samo nastavljamo.
+                logger.LogInformation(ex, "Admin nalog je u međuvremenu kreirala druga instanca servisa.");
+            }
         }
     }
 }

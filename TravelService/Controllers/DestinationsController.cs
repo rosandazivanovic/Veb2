@@ -35,6 +35,10 @@ namespace TravelService.Controllers
             if (dto.DepartureDate < dto.ArrivalDate)
                 return BadRequest(new { message = "Datum odlaska ne može biti prije datuma dolaska." });
 
+            var dateError = await _service.ValidateDates(planId, dto.ArrivalDate, dto.DepartureDate);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
+
             var destination = await _service.Create(planId, dto);
             return CreatedAtAction(nameof(GetAll), new { planId }, destination);
         }
@@ -47,6 +51,10 @@ namespace TravelService.Controllers
 
             if (dto.DepartureDate < dto.ArrivalDate)
                 return BadRequest(new { message = "Datum odlaska ne može biti prije datuma dolaska." });
+
+            var dateError = await _service.ValidateDates(planId, dto.ArrivalDate, dto.DepartureDate);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
 
             var destination = await _service.Update(planId, id, dto);
             if (destination == null) return NotFound();

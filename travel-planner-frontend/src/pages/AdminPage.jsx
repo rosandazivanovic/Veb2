@@ -7,6 +7,7 @@ import travelPlanService from '../services/travelPlanService';
 import AdminPlanCard from '../components/admin/AdminPlanCard';
 import Toast from '../components/shared/Toast';
 import { useToast } from '../hooks/useToast';
+import { getErrorMessage } from '../utils/apiError';
 export default function AdminPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const activeTab = searchParams.get('tab') === 'users' ? 'users' : 'plans';
@@ -25,7 +26,7 @@ export default function AdminPage() {
     useEffect(() => {
         travelPlanService.getAll()
             .then(res => setPlans(res.data || []))
-            .catch((err) => setError(err.response?.data?.message || 'Greška pri učitavanju podataka'))
+            .catch((err) => setError(getErrorMessage(err, 'Greška pri učitavanju podataka')))
             .finally(() => setLoading(false));
     }, []);
 
@@ -36,7 +37,7 @@ export default function AdminPage() {
             setPlans(prev => prev.filter(plan => plan.id !== id));
             showToast('Plan uspješno obrisan');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri brisanju plana', 'error');
+            showToast(getErrorMessage(err, 'Greška pri brisanju plana'), 'error');
         }
     };
 

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { getErrorMessage } from '../../utils/apiError';
 import { formatDate } from '../../utils/formatDate';
+import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
 
-export default function SharedDestinations({ planId, destinations, setDestinations, canEdit, sharedApi }) {
+export default function SharedDestinations({ plan, planId, destinations, setDestinations, canEdit, sharedApi }) {
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState(null);
     const [form, setForm] = useState({
@@ -29,6 +31,11 @@ export default function SharedDestinations({ planId, destinations, setDestinatio
             alert('Datum odlaska ne može biti prije dolaska');
             return;
         }
+        const rangeError = checkInPlanRange(plan, form.arrivalDate, form.departureDate);
+        if (rangeError) {
+            alert(rangeError);
+            return;
+        }
         try {
             if (editItem) {
                 const res = await sharedApi.put(`/travel-plans/${planId}/destinations/${editItem.id}`, form);
@@ -38,8 +45,8 @@ export default function SharedDestinations({ planId, destinations, setDestinatio
                 setDestinations(prev => [...prev, res.data]);
             }
             resetForm();
-        } catch {
-            alert('Greška pri čuvanju destinacije');
+        } catch (err) {
+            alert(getErrorMessage(err, 'Greška pri čuvanju destinacije'));
         }
     };
 
@@ -97,6 +104,8 @@ export default function SharedDestinations({ planId, destinations, setDestinatio
                             <input
                                 type="date"
                                 value={form.arrivalDate}
+                                min={getPlanRange(plan).min}
+                                max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, arrivalDate: e.target.value })}
                             />
                         </div>
@@ -105,6 +114,8 @@ export default function SharedDestinations({ planId, destinations, setDestinatio
                             <input
                                 type="date"
                                 value={form.departureDate}
+                                min={getPlanRange(plan).min}
+                                max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, departureDate: e.target.value })}
                             />
                         </div>

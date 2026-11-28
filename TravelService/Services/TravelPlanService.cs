@@ -49,6 +49,15 @@ namespace TravelService.Services
             return result;
         }
 
+        public async Task<(DateTime Start, DateTime End)?> GetDateRange(int id)
+        {
+            var range = await _context.TravelPlans
+                .Where(p => p.Id == id)
+                .Select(p => new { p.StartDate, p.EndDate })
+                .FirstOrDefaultAsync();
+            return range == null ? null : (range.StartDate, range.EndDate);
+        }
+
         public async Task<TravelPlanResponseDto?> GetById(int id, int userId, string role)
         {
             TravelPlan? plan;

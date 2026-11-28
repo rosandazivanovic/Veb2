@@ -20,7 +20,7 @@ api.interceptors.response.use(
         const url = error.config?.url ?? '';
         const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/register');
 
-        if (error.response?.status === 401 && !isAuthRequest) {
+        if (error.response?.status === 401 && !isAuthRequest && !error.config?.skipAuthRedirect) {
             storage.remove('token');
             storage.remove('user');
             window.location.href = '/login';

@@ -3,11 +3,31 @@ import { storage } from '../services/storage';
 
 const AuthContext = createContext();
 
+// Čita datum isteka iz JWT-a (bez provjere potpisa, to radi server).
+function isTokenExpired(jwt) {
+    try {
+        const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+        return true;
+    }
+}
+
+function readValidToken() {
+    const saved = storage.get('token');
+    if (saved && isTokenExpired(saved)) {
+        storage.remove('token');
+        storage.remove('user');
+        return null;
+    }
+    return saved;
+}
+
 export function AuthProvider({ children }) {
-    const [token, setToken] = useState(() => storage.get('token'));
+    const [token, setToken] = useState(readValidToken);
     const [user, setUser] = useState(() => {
         try {
-            const savedUser = storage.get('user');
+            const savedUser = readValidToken() ? storage.get('user') : null;
             return savedUser ? JSON.parse(savedUser) : null;
         } catch {
             return null;
@@ -35,4 +55,5 @@ export function AuthProvider({ children }) {
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

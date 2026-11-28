@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
+import { getErrorMessage } from '../utils/apiError';
 
 export default function LoginPage() {
     const [formData, setFormData] = useState({ email: '', password: '' });
@@ -40,7 +41,7 @@ export default function LoginPage() {
             );
             navigate('/');
         } catch (err) {
-            setServerError(err.response?.data?.message || 'Greška pri logovanju');
+            setServerError(getErrorMessage(err, 'Greška pri logovanju'));
         } finally {
             setLoading(false);
         }

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { getErrorMessage } from '../../utils/apiError';
 import { STATUS } from '../../constants/activityStatuses';
 import { formatDate } from '../../utils/formatDate';
+import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
-export default function SharedActivities({ planId, activities, setActivities, canEdit, sharedApi }) {
+export default function SharedActivities({ plan, planId, activities, setActivities, canEdit, sharedApi }) {
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState(null);
     const [form, setForm] = useState({
@@ -22,6 +24,11 @@ export default function SharedActivities({ planId, activities, setActivities, ca
             alert('Naziv i datum su obavezni');
             return;
         }
+        const rangeError = checkInPlanRange(plan, form.date);
+        if (rangeError) {
+            alert(rangeError);
+            return;
+        }
         try {
             const payload = { ...form, estimatedCost: Number(form.estimatedCost) || 0 };
             if (editItem) {
@@ -32,8 +39,8 @@ export default function SharedActivities({ planId, activities, setActivities, ca
                 setActivities(prev => [...prev, res.data]);
             }
             resetForm();
-        } catch {
-            alert('Greška pri čuvanju aktivnosti');
+        } catch (err) {
+            alert(getErrorMessage(err, 'Greška pri čuvanju aktivnosti'));
         }
     };
     const handleDelete = async (id) => {
@@ -88,13 +95,13 @@ export default function SharedActivities({ planId, activities, setActivities, ca
                     <div className="form-row">
                         <div className="form-group">
                             <label>Datum *</label>
-                            <input type="date" value={form.date}
+                            <input type="date" value={form.date} min={getPlanRange(plan).min} max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, date: e.target.value })} />
                         </div>
                         <div className="form-group">
                             <label>Vrijeme</label>
                             <input type="time" value={form.time?.substring(0, 5)}
-                                onChange={e => setForm({ ...form, time: e.target.value + ':00' })} />
+                                onChange={e => setForm({ ...form, time: e.target.value ? e.target.value + ':00' : '00:00:00' })} />
                         </div>
                     </div>
                     <div className="form-row">

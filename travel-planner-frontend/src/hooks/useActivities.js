@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import activityService from '../services/activityService';
+import { getErrorMessage } from '../utils/apiError';
 
 export function useActivities(planId) {
     const [activities, setActivities] = useState([]);
@@ -9,7 +10,7 @@ export function useActivities(planId) {
     useEffect(() => {
         activityService.getAll(planId)
             .then(res => setActivities(res.data))
-            .catch(err => setError(err.response?.data?.message || 'Greška pri učitavanju aktivnosti'))
+            .catch(err => setError(getErrorMessage(err, 'Greška pri učitavanju aktivnosti')))
             .finally(() => setLoading(false));
     }, [planId]);
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import expenseService from '../services/expenseService';
+import { getErrorMessage } from '../utils/apiError';
 
 export function useExpenses(planId) {
     const [expenses, setExpenses] = useState([]);
@@ -9,7 +10,7 @@ export function useExpenses(planId) {
     useEffect(() => {
         expenseService.getAll(planId)
             .then(res => setExpenses(res.data))
-            .catch(err => setError(err.response?.data?.message || 'Greška pri učitavanju troškova'))
+            .catch(err => setError(getErrorMessage(err, 'Greška pri učitavanju troškova')))
             .finally(() => setLoading(false));
     }, [planId]);
 

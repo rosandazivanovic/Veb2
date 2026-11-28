@@ -114,6 +114,21 @@ namespace TravelService.Controllers
             }
         }
 
+        // Uz odgovor o pristupu šaljemo i period putovanja, da ExpenseService može provjeriti datum troška.
+        private async Task<IActionResult> AccessResult(int planId, bool hasAccess, bool canEdit)
+        {
+            if (!hasAccess) return Ok(new { hasAccess = false, canEdit = false });
+
+            var range = await _service.GetDateRange(planId);
+            return Ok(new
+            {
+                hasAccess = true,
+                canEdit,
+                startDate = range?.Start,
+                endDate = range?.End
+            });
+        }
+
         [HttpGet("{id}/access-check")]
         [AllowAnonymous]
         public async Task<IActionResult> CheckAccess(int id)
@@ -123,19 +138,19 @@ namespace TravelService.Controllers
             if (User?.Identity?.IsAuthenticated == true)
             {
                 var role = GetUserRole();
-                if (role == "admin") return Ok(new { hasAccess = true, canEdit = true });
+                if (role == "admin") return await AccessResult(id, true, true);
 
                 var userId = GetUserId();
                 var plan = await _service.GetById(id, userId, role);
                 var ownsPlan = plan != null;
-                return Ok(new { hasAccess = ownsPlan, canEdit = ownsPlan });
+                return await AccessResult(id, ownsPlan, ownsPlan);
             }
 
             if (!string.IsNullOrWhiteSpace(sharedToken))
             {
                 var accessType = await _service.CheckSharedAccess(id, sharedToken);
                 if (accessType == null) return Ok(new { hasAccess = false, canEdit = false });
-                return Ok(new { hasAccess = true, canEdit = accessType == "EDIT" });
+                return await AccessResult(id, true, accessType == "EDIT");
             }
 
             return Ok(new { hasAccess = false, canEdit = false });

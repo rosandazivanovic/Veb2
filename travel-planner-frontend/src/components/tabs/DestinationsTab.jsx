@@ -5,8 +5,10 @@ import { createDestinationModel } from '../../models/Destination';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { getErrorMessage } from '../../utils/apiError';
+import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
-export default function DestinationsTab({ planId }) {
+export default function DestinationsTab({ planId, plan }) {
     const [destinations, setDestinations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -22,11 +24,12 @@ export default function DestinationsTab({ planId }) {
             .then(res => {
                 if (mounted) setDestinations(res.data);
             })
-            .catch((err) => showToast(err.response?.data?.message || 'Greška pri učitavanju destinacija', 'error'))
+            .catch((err) => showToast(getErrorMessage(err, 'Greška pri učitavanju destinacija'), 'error'))
             .finally(() => {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [planId]);
 
     const resetForm = () => {
@@ -34,6 +37,12 @@ export default function DestinationsTab({ planId }) {
         setErrors({});
         setEditItem(null);
         setShowForm(false);
+    };
+
+    const toggleForm = () => {
+        const wasOpen = showForm;
+        resetForm();
+        if (!wasOpen) setShowForm(true);
     };
 
     const handleEdit = (dest) => {
@@ -49,10 +58,16 @@ export default function DestinationsTab({ planId }) {
     const validate = () => {
         const newErrors = {};
         if (!formData.name.trim()) newErrors.name = 'Naziv je obavezan';
+        if (!formData.location.trim()) newErrors.location = 'Lokacija je obavezna';
         if (!formData.arrivalDate) newErrors.arrivalDate = 'Datum dolaska je obavezan';
         if (!formData.departureDate) newErrors.departureDate = 'Datum odlaska je obavezan';
         if (formData.arrivalDate && formData.departureDate && formData.departureDate < formData.arrivalDate) {
             newErrors.departureDate = 'Datum odlaska ne može biti prije dolaska';
+        }
+        const rangeError = checkInPlanRange(plan, formData.arrivalDate, formData.departureDate);
+        if (rangeError) {
+            if (formData.arrivalDate && checkInPlanRange(plan, formData.arrivalDate)) newErrors.arrivalDate = rangeError;
+            else newErrors.departureDate = rangeError;
         }
         return newErrors;
     };
@@ -76,7 +91,7 @@ export default function DestinationsTab({ planId }) {
             }
             resetForm();
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri čuvanju destinacije', 'error');
+            showToast(getErrorMessage(err, 'Greška pri čuvanju destinacije'), 'error');
         }
     };
 
@@ -87,7 +102,7 @@ export default function DestinationsTab({ planId }) {
             setDestinations(prev => prev.filter(d => d.id !== id));
             showToast('Destinacija uspješno obrisana');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri brisanju', 'error');
+            showToast(getErrorMessage(err, 'Greška pri brisanju'), 'error');
         }
     };
 
@@ -103,7 +118,7 @@ export default function DestinationsTab({ planId }) {
                 <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => setShowForm(prev => !prev)}
+                    onClick={toggleForm}
                 >
                     + Dodaj destinaciju
                 </button>
@@ -125,13 +140,14 @@ export default function DestinationsTab({ planId }) {
                             </div>
 
                             <div className="form-group">
-                                <label>Lokacija</label>
+                                <label>Lokacija *</label>
                                 <input
                                     name="location"
                                     value={formData.location}
                                     onChange={e => setFormData({ ...formData, location: e.target.value })}
                                     placeholder="Npr. Grčka"
                                 />
+                                {errors.location && <span className="error">{errors.location}</span>}
                             </div>
 
                             <div className="form-group">
@@ -139,6 +155,8 @@ export default function DestinationsTab({ planId }) {
                                 <input
                                     type="date"
                                     value={formData.arrivalDate}
+                                    min={getPlanRange(plan).min}
+                                    max={getPlanRange(plan).max}
                                     onChange={e => setFormData({ ...formData, arrivalDate: e.target.value })}
                                 />
                                 {errors.arrivalDate && <span className="error">{errors.arrivalDate}</span>}
@@ -149,6 +167,8 @@ export default function DestinationsTab({ planId }) {
                                 <input
                                     type="date"
                                     value={formData.departureDate}
+                                    min={getPlanRange(plan).min}
+                                    max={getPlanRange(plan).max}
                                     onChange={e => setFormData({ ...formData, departureDate: e.target.value })}
                                 />
                                 {errors.departureDate && <span className="error">{errors.departureDate}</span>}

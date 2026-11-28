@@ -5,7 +5,7 @@ export default function TravelPlanCard({ plan, onClick, onDelete }) {
         ? Math.min((Number(plan.totalSpent || 0) / plan.budget) * 100, 100)
         : 0;
 
-    const nights = Math.ceil(
+    const nights = Math.round(
         (new Date(plan.endDate) - new Date(plan.startDate)) / (1000 * 60 * 60 * 24)
     );
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import checklistService from '../services/checklistService';
 import { createChecklistItemModel } from '../models/Checklist';
+import { getErrorMessage } from '../utils/apiError';
 
 export function useChecklist(planId) {
     const [items, setItems] = useState([]);
@@ -10,7 +11,7 @@ export function useChecklist(planId) {
     useEffect(() => {
         checklistService.getAll(planId)
             .then(res => setItems(res.data))
-            .catch(err => setError(err.response?.data?.message || 'Greška pri učitavanju checkliste'))
+            .catch(err => setError(getErrorMessage(err, 'Greška pri učitavanju checkliste')))
             .finally(() => setLoading(false));
     }, [planId]);
 
