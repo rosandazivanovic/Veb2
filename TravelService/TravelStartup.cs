@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,8 @@ namespace TravelService
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddAuditing(_configuration, "travel");
+
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                   ?? Array.Empty<string>();
 
@@ -84,6 +87,8 @@ namespace TravelService
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseCorrelationId(trustIncoming: true);
+            app.UseAccessDeniedAudit();
             app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();

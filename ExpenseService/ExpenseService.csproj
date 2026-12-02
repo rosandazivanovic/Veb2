@@ -27,4 +27,14 @@
 		<PackageReference Include="Microsoft.ServiceFabric.AspNetCore.Kestrel" Version="8.4.205-rc" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<Compile Include="..\Shared\Auditing\*.cs" Link="Auditing\%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Serilog.Extensions.Logging" Version="8.0.0" />
+		<PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+		<PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+	</ItemGroup>
+
 </Project>

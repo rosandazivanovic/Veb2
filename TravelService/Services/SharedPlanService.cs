@@ -68,8 +68,6 @@ namespace TravelService.Services
             return (shared.TravelPlan, shared.AccessType, checklist);
         }
 
-        // Prosljeđuje shared token, pa ChecklistService može preko access-check endpointa
-        // potvrditi da link važi za ovaj plan.
         private async Task<List<ChecklistItemDto>> GetChecklistForPlan(int planId, string sharedToken)
         {
             try

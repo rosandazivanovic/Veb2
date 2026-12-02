@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc.Filters;
+using TravelPlanner.Auditing;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
@@ -127,6 +128,12 @@ namespace TravelService.Filters
                     StatusCode = 403
                 };
                 return;
+            }
+
+            if (isWriteOperation)
+            {
+                context.HttpContext.Audit().Log(AuditActions.ShareWrite, AuditOutcome.Success, $"planId:{planId}",
+                    $"method={httpMethod};token:{AuditLogger.Fingerprint(sharedToken)}");
             }
 
             await next();

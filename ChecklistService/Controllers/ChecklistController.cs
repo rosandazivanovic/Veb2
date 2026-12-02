@@ -1,4 +1,5 @@
 ﻿using ChecklistService.DTOs;
+using TravelPlanner.Auditing;
 using ChecklistService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -62,9 +63,13 @@ namespace ChecklistService.Controllers
             var expected = config["InternalServiceSecret"];
 
             if (!global::ChecklistService.Security.InternalSecret.IsValid(secret, expected))
+            {
+                HttpContext.Audit().Log(AuditActions.InternalSecretFailure, AuditOutcome.Denied, "checklist.delete_all_for_plan");
                 return Unauthorized();
+            }
 
             await _service.DeleteAllForPlan(planId);
+            HttpContext.Audit().Log(AuditActions.PlanCleanup, AuditOutcome.Success, $"planId:{planId}", "checklist_deleted");
             return NoContent();
         }
     }

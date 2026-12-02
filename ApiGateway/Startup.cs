@@ -1,4 +1,5 @@
 ﻿using System;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,8 @@ namespace ApiGateway
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddAuditing(_configuration, "gateway");
+
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                   ?? Array.Empty<string>();
 
@@ -30,6 +33,7 @@ namespace ApiGateway
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseCorrelationId(trustIncoming: false);
             app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseEndpoints(endpoints => endpoints.MapReverseProxy());

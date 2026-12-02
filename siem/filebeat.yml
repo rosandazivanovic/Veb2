@@ -1,0 +1,51 @@
+# Filebeat čita audit-*.json (jedan JSON događaj po redu, Serilog compact format)
+# i šalje ih u Elasticsearch, u indeks travelplanner-audit-<datum>.
+
+filebeat.inputs:
+  - type: filestream
+    id: travelplanner-audit
+    paths:
+      - /logs/audit-*.json
+    # Fajlovi su na Windows disku pa se promjene otkrivaju čitanjem u intervalima
+    prospector.scanner.check_interval: 5s
+    parsers:
+      - ndjson:
+          target: ""            # polja iz JSON-a idu na vrh dokumenta
+          add_error_key: true
+
+processors:
+  # Serilog koristi imena sa @ (npr. @t za vrijeme događaja); prebacujemo ih u običnija
+  - rename:
+      fields:
+        - { from: "@t", to: "event_time" }
+        - { from: "@l", to: "level" }
+      ignore_missing: true
+      fail_on_error: false
+  - timestamp:
+      field: event_time
+      layouts:
+        - "2006-01-02T15:04:05.9999999Z07:00"
+        - "2006-01-02T15:04:05Z07:00"
+      ignore_missing: true
+      ignore_failure: true
+  - drop_fields:
+      fields: ["@mt", "@tr", "@sp", "event_time", "log", "input", "agent", "ecs"]
+      ignore_missing: true
+  # Događaji bez nivoa su Information (Serilog ga izostavlja)
+  - script:
+      lang: javascript
+      source: |
+        function process(event) {
+          if (!event.Get("level")) { event.Put("level", "Information"); }
+        }
+
+setup.ilm.enabled: false
+setup.template.enabled: true
+setup.template.name: "travelplanner-audit"
+setup.template.pattern: "travelplanner-audit-*"
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  index: "travelplanner-audit-%{+yyyy.MM.dd}"
+
+logging.level: warning

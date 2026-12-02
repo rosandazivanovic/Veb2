@@ -5,7 +5,6 @@ namespace ExpenseService.Security
 {
     public static class InternalSecret
     {
-        /// <summary>Poređenje interne tajne u konstantnom vremenu (otporno na timing napade).</summary>
         public static bool IsValid(string? provided, string? expected)
         {
             if (string.IsNullOrEmpty(provided) || string.IsNullOrEmpty(expected))

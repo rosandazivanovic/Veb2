@@ -243,8 +243,6 @@ namespace TravelService.Services
             table.Cell().Padding(4).Text(value ?? "");
         }
 
-        // Poziva drugi servis u ime korisnika: prosljeđuje njegov JWT, pa ga PlanAccessFilter
-        // u tom servisu može provjeriti preko access-check endpointa.
         private async Task<List<T>> FetchListAsync<T>(string clientName, string url, string? authHeader)
         {
             try

@@ -1,5 +1,3 @@
-// Vraća poruku greške iz odgovora servera. Naši kontroleri šalju { message },
-// a ASP.NET validacija vraća { title, errors: { Polje: ["poruka"] } }.
 export function getErrorMessage(err, fallback) {
     const data = err?.response?.data;
     if (data) {

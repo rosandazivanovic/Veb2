@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TravelService.DTOs;
@@ -84,11 +85,18 @@ namespace TravelService.Controllers
             try
             {
                 var result = await _service.Delete(id, GetUserId(), GetUserRole());
-                if (!result) return NotFound();
+                if (!result)
+                {
+                    HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
+                    return NotFound();
+                }
+
+                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Success, $"planId:{id}");
                 return NoContent();
             }
             catch (HttpRequestException)
             {
+                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Failure, $"planId:{id}", "dependent_cleanup_failed");
                 return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, plan nije obrisan. Pokušajte ponovo." });
             }
         }
@@ -101,11 +109,15 @@ namespace TravelService.Controllers
             var expected = config["InternalServiceSecret"];
 
             if (!global::TravelService.Security.InternalSecret.IsValid(secret, expected))
+            {
+                HttpContext.Audit().Log(AuditActions.InternalSecretFailure, AuditOutcome.Denied, "plans.delete_by_user");
                 return Unauthorized();
+            }
 
             try
             {
                 await _service.DeleteAllForUser(userId);
+                HttpContext.Audit().Log(AuditActions.PlanDeleteAllForUser, AuditOutcome.Success, $"userId:{userId}");
                 return NoContent();
             }
             catch (HttpRequestException)
@@ -114,7 +126,6 @@ namespace TravelService.Controllers
             }
         }
 
-        // Uz odgovor o pristupu šaljemo i period putovanja, da ExpenseService može provjeriti datum troška.
         private async Task<IActionResult> AccessResult(int planId, bool hasAccess, bool canEdit)
         {
             if (!hasAccess) return Ok(new { hasAccess = false, canEdit = false });

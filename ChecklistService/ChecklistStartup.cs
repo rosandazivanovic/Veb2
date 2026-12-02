@@ -1,4 +1,5 @@
 ﻿using ChecklistService.Data;
+using TravelPlanner.Auditing;
 using ChecklistService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -18,6 +19,8 @@ namespace ChecklistService
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddAuditing(_configuration, "checklist");
+
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                  ?? Array.Empty<string>();
 
@@ -65,6 +68,8 @@ namespace ChecklistService
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseCorrelationId(trustIncoming: true);
+            app.UseAccessDeniedAudit();
             app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();
