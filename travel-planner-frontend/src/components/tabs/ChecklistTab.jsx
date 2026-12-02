@@ -3,6 +3,7 @@ import { FiPlus } from 'react-icons/fi';
 import { useChecklist } from '../../hooks/useChecklist';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { getErrorMessage } from '../../utils/apiError';
 export default function ChecklistTab({ planId }) {
     const { items, loading,error, addItem, toggleItem, deleteItem } = useChecklist(planId);
     const [newItem, setNewItem] = useState('');
@@ -16,7 +17,7 @@ export default function ChecklistTab({ planId }) {
             setNewItem('');
             showToast('Stavka uspješno dodana');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri dodavanju stavke', 'error');
+            showToast(getErrorMessage(err, 'Greška pri dodavanju stavke'), 'error');
         }
     };
 
@@ -24,7 +25,7 @@ export default function ChecklistTab({ planId }) {
         try {
             await toggleItem(id);
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri ažuriranju stavke', 'error');
+            showToast(getErrorMessage(err, 'Greška pri ažuriranju stavke'), 'error');
         }
     };
 
@@ -33,7 +34,7 @@ export default function ChecklistTab({ planId }) {
             await deleteItem(id);
             showToast('Stavka uspješno obrisana');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri brisanju stavke', 'error');
+            showToast(getErrorMessage(err, 'Greška pri brisanju stavke'), 'error');
         }
     };
 

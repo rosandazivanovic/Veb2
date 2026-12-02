@@ -35,12 +35,16 @@ namespace TravelService.Controllers
             if (dto.EstimatedCost < 0)
                 return BadRequest(new { message = "Procijenjeni trošak ne može biti negativan." });
 
+            var dateError = await _service.ValidateDates(planId, dto.Date);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
+
             var activity = await _service.Create(planId, dto);
             return CreatedAtAction(nameof(GetAll), new { planId }, activity);
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] CreateActivityDto dto)
+        public async Task<IActionResult> Update(int planId, int id, [FromBody] CreateActivityDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -48,15 +52,19 @@ namespace TravelService.Controllers
             if (dto.EstimatedCost < 0)
                 return BadRequest(new { message = "Procijenjeni trošak ne može biti negativan." });
 
-            var activity = await _service.Update(id, dto);
+            var dateError = await _service.ValidateDates(planId, dto.Date);
+            if (dateError != null)
+                return BadRequest(new { message = dateError });
+
+            var activity = await _service.Update(planId, id, dto);
             if (activity == null) return NotFound();
             return Ok(activity);
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int planId, int id)
         {
-            var result = await _service.Delete(id);
+            var result = await _service.Delete(planId, id);
             if (!result) return NotFound();
             return NoContent();
         }

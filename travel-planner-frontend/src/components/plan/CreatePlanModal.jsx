@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import travelPlanService from '../../services/travelPlanService';
 import { createTravelPlanModel } from '../../models/TravelPlan';
+import { getErrorMessage } from '../../utils/apiError';
 
 export default function CreatePlanModal({ onClose, onCreate }) {
     const [formData, setFormData] = useState({ ...createTravelPlanModel(), budget: '' });
@@ -40,7 +41,7 @@ export default function CreatePlanModal({ onClose, onCreate }) {
             });
             onCreate(res.data);
         } catch (err) {
-            alert(err.response?.data?.message || 'Greška pri kreiranju plana');
+            alert(getErrorMessage(err, 'Greška pri kreiranju plana'));
         } finally {
             setLoading(false);
         }

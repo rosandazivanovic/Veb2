@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { getErrorMessage } from '../../utils/apiError';
 
 const getInitials = (name = '') =>
     name
@@ -28,7 +29,7 @@ export default function UsersTab() {
     useEffect(() => {
         userService.getAll()
             .then(res => setUsers(res.data || []))
-            .catch((err) => setError(err.response?.data?.message || 'Greška pri učitavanju korisnika'))
+            .catch((err) => setError(getErrorMessage(err, 'Greška pri učitavanju korisnika')))
             .finally(() => setLoading(false));
     }, []);
 
@@ -50,7 +51,7 @@ export default function UsersTab() {
             setUsers(prev => prev.map(u => u.id === id ? res.data : u));
             showToast('Uloga uspješno promijenjena');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri promjeni uloge', 'error');
+            showToast(getErrorMessage(err, 'Greška pri promjeni uloge'), 'error');
         } finally {
             setUpdatingId(null);
         }
@@ -67,7 +68,7 @@ export default function UsersTab() {
             setUsers(prev => prev.filter(u => u.id !== id));
             showToast('Korisnik uspješno obrisan');
         } catch (err) {
-         showToast(err.response?.data?.message || 'Greška pri brisanju korisnika', 'error');
+         showToast(getErrorMessage(err, 'Greška pri brisanju korisnika'), 'error');
         }
     };
 

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { getErrorMessage } from '../../utils/apiError';
 import { CATEGORY_META } from '../../constants/expenseCategories';
 import { formatDate } from '../../utils/formatDate';
+import { getPlanRange, checkNotAfterPlanEnd } from '../../utils/planDates';
 
-export default function SharedExpenses({ planId, expenses, setExpenses, canEdit, sharedApi }) {
+export default function SharedExpenses({ plan, planId, expenses, setExpenses, canEdit, sharedApi }) {
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState({
         name: '', category: 'other', amount: '', date: '', description: ''
@@ -14,6 +16,11 @@ export default function SharedExpenses({ planId, expenses, setExpenses, canEdit,
             alert('Naziv, iznos i datum su obavezni');
             return;
         }
+        const rangeError = checkNotAfterPlanEnd(plan, form.date);
+        if (rangeError) {
+            alert(rangeError);
+            return;
+        }
         try {
             const res = await sharedApi.post(`/travel-plans/${planId}/expenses`, {
                 ...form, amount: Number(form.amount)
@@ -21,8 +28,8 @@ export default function SharedExpenses({ planId, expenses, setExpenses, canEdit,
             setExpenses(prev => [...prev, res.data]);
             setForm({ name: '', category: 'other', amount: '', date: '', description: '' });
             setShowForm(false);
-        } catch {
-            alert('Greška pri dodavanju troška');
+        } catch (err) {
+            alert(getErrorMessage(err, 'Greška pri dodavanju troška'));
         }
     };
 
@@ -68,7 +75,7 @@ export default function SharedExpenses({ planId, expenses, setExpenses, canEdit,
                         </div>
                         <div className="form-group">
                             <label>Datum *</label>
-                            <input type="date" value={form.date}
+                            <input type="date" value={form.date} max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, date: e.target.value })} />
                         </div>
                     </div>

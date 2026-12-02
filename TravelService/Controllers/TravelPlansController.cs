@@ -81,9 +81,16 @@ namespace TravelService.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _service.Delete(id, GetUserId(), GetUserRole());
-            if (!result) return NotFound();
-            return NoContent();
+            try
+            {
+                var result = await _service.Delete(id, GetUserId(), GetUserRole());
+                if (!result) return NotFound();
+                return NoContent();
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, plan nije obrisan. Pokušajte ponovo." });
+            }
         }
 
         [HttpDelete("internal/by-user/{userId}")]
@@ -93,11 +100,33 @@ namespace TravelService.Controllers
             var secret = Request.Headers["X-Internal-Secret"].ToString();
             var expected = config["InternalServiceSecret"];
 
-            if (string.IsNullOrEmpty(expected) || secret != expected)
+            if (!global::TravelService.Security.InternalSecret.IsValid(secret, expected))
                 return Unauthorized();
 
-            await _service.DeleteAllForUser(userId);
-            return NoContent();
+            try
+            {
+                await _service.DeleteAllForUser(userId);
+                return NoContent();
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo. Pokušajte ponovo." });
+            }
+        }
+
+        // Uz odgovor o pristupu šaljemo i period putovanja, da ExpenseService može provjeriti datum troška.
+        private async Task<IActionResult> AccessResult(int planId, bool hasAccess, bool canEdit)
+        {
+            if (!hasAccess) return Ok(new { hasAccess = false, canEdit = false });
+
+            var range = await _service.GetDateRange(planId);
+            return Ok(new
+            {
+                hasAccess = true,
+                canEdit,
+                startDate = range?.Start,
+                endDate = range?.End
+            });
         }
 
         [HttpGet("{id}/access-check")]
@@ -109,19 +138,19 @@ namespace TravelService.Controllers
             if (User?.Identity?.IsAuthenticated == true)
             {
                 var role = GetUserRole();
-                if (role == "admin") return Ok(new { hasAccess = true, canEdit = true });
+                if (role == "admin") return await AccessResult(id, true, true);
 
                 var userId = GetUserId();
                 var plan = await _service.GetById(id, userId, role);
                 var ownsPlan = plan != null;
-                return Ok(new { hasAccess = ownsPlan, canEdit = ownsPlan });
+                return await AccessResult(id, ownsPlan, ownsPlan);
             }
 
             if (!string.IsNullOrWhiteSpace(sharedToken))
             {
                 var accessType = await _service.CheckSharedAccess(id, sharedToken);
                 if (accessType == null) return Ok(new { hasAccess = false, canEdit = false });
-                return Ok(new { hasAccess = true, canEdit = accessType == "EDIT" });
+                return await AccessResult(id, true, accessType == "EDIT");
             }
 
             return Ok(new { hasAccess = false, canEdit = false });

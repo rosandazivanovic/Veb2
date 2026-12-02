@@ -24,7 +24,7 @@ export default function DashboardPage() {
     }, []);
 
     const handleCreate = (newPlan) => {
-        setPlans([...plans, newPlan]);
+        setPlans(prev => [...prev, newPlan]);
         setShowModal(false);
         showToast('Plan putovanja uspješno kreiran');
     };
@@ -33,7 +33,7 @@ export default function DashboardPage() {
         if (!window.confirm('Da li ste sigurni da želite obrisati ovaj plan?')) return;
         try {
             await travelPlanService.delete(id);
-            setPlans(plans.filter(p => p.id !== id));
+            setPlans(prev => prev.filter(p => p.id !== id));
             showToast('Plan putovanja uspješno obrisan');
         } catch {
             showToast('Greška pri brisanju plana', 'error');

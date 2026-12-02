@@ -31,7 +31,7 @@ Aplikacija za organizaciju putovanja. Korisnici kreiraju planove putovanja i u o
 
 ### Baza podataka
 
-Svaki servis ima sopstveni `appsettings.json` u kojem se podešava connection string ka bazi:
+Svaki servis ima sopstveni `appsettings.json`. On nije u repozitoriju jer sadrži tajne, pa ga treba napraviti: u folderu svakog servisa (uključujući `ApiGateway`) nalazi se `appsettings.example.json`; kopirati ga u `appsettings.json` i popuniti vrijednosti. Connection string ka bazi:
 
 ```json
 {
@@ -67,6 +67,23 @@ Servisi međusobno razmjenjuju podatke za neke operacije (npr. brisanje plana il
 }
 ```
 
+### Admin nalog
+
+Prvi admin se kreira pri startu `UserService`-a, i to samo ako u bazi nema nijednog admina. Email i lozinka se čitaju iz `appsettings.json` (lozinka mora imati najmanje 8 karaktera); ako nisu podešeni, admin se ne kreira, a u logu se pojavi upozorenje:
+
+```json
+{
+  "AdminSeed": {
+    "Email": "admin@example.com",
+    "Password": "izaberite-svoju-lozinku"
+  }
+}
+```
+
+### Adrese servisa i API Gateway
+
+Servisi se međusobno pozivaju preko Service Fabric reverse proxy-ja (port `19081`). Adrese u sekciji `Services` (`ExpenseServiceUrl`, `ChecklistServiceUrl`, `TravelServiceUrl`) **moraju završavati sa `/`**, dok `TravelServiceUrl` u `UserService`-u (na vrhu fajla, ne u `Services`) **ne smije**. `ApiGateway` rute prema servisima definiše sekcija `ReverseProxy`; gotov primjer je u `ApiGateway/appsettings.example.json`.
+
 ### Migracije
 
 Pokrenuti pojedinačno za svaki servis:
@@ -97,7 +114,7 @@ cd travel-planner-frontend
 npm install
 ```
 
-Kreirati `.env` u root folderu frontenda:
+Kreirati `.env` u root folderu frontenda (može se kopirati iz `.env.example`):
 
 ```
 VITE_API_URL=http://localhost:19081/TravelPlannerApp/ApiGateway/api

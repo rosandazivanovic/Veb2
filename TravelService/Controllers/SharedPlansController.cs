@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using TravelService.DTOs;
 using TravelService.Services;
 
@@ -27,6 +28,14 @@ namespace TravelService.Controllers
 
             if (dto.AccessType != "VIEW" && dto.AccessType != "EDIT")
                 return BadRequest(new { message = "AccessType mora biti VIEW ili EDIT." });
+
+            // Link može napraviti samo vlasnik plana (ili admin).
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "user";
+
+            var plan = await _travelPlanService.GetById(planId, userId, role);
+            if (plan == null)
+                return NotFound(new { message = "Plan putovanja nije pronađen." });
 
             var result = await _service.Create(planId, dto);
             return Ok(result);

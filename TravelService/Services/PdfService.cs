@@ -12,14 +12,16 @@ namespace TravelService.Services
     {
         private readonly AppDbContext _context;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly ILogger<PdfService> _logger;
 
-        public PdfService(AppDbContext context, IHttpClientFactory httpClientFactory)
+        public PdfService(AppDbContext context, IHttpClientFactory httpClientFactory, ILogger<PdfService> logger)
         {
             _context = context;
             _httpClientFactory = httpClientFactory;
+            _logger = logger;
         }
 
-        public async Task<byte[]?> GeneratePlanPdfAsync(int planId, int userId, string role)
+        public async Task<byte[]?> GeneratePlanPdfAsync(int planId, int userId, string role, string? authHeader)
         {
             var plan = role == "admin"
                 ? await _context.TravelPlans
@@ -33,8 +35,10 @@ namespace TravelService.Services
 
             if (plan == null) return null;
 
-            var expenses = await GetExpensesAsync(planId);
-            var checklist = await GetChecklistAsync(planId);
+            var expenses = await FetchListAsync<ExpenseItemDto>(
+                "ExpenseService", $"api/travel-plans/{planId}/expenses", authHeader);
+            var checklist = await FetchListAsync<ChecklistItemDto>(
+                "ChecklistService", $"api/travel-plans/{planId}/checklist", authHeader);
             var totalSpent = expenses.Sum(e => e.Amount);
 
             QuestPDF.Settings.License = LicenseType.Community;
@@ -239,33 +243,30 @@ namespace TravelService.Services
             table.Cell().Padding(4).Text(value ?? "");
         }
 
-        private async Task<List<ExpenseItemDto>> GetExpensesAsync(int planId)
+        // Poziva drugi servis u ime korisnika: prosljeđuje njegov JWT, pa ga PlanAccessFilter
+        // u tom servisu može provjeriti preko access-check endpointa.
+        private async Task<List<T>> FetchListAsync<T>(string clientName, string url, string? authHeader)
         {
             try
             {
-                var client = _httpClientFactory.CreateClient("ExpenseService");
-                var result = await client.GetFromJsonAsync<List<ExpenseItemDto>>(
-                    $"api/travel-plans/{planId}/expenses");
-                return result ?? new List<ExpenseItemDto>();
-            }
-            catch
-            {
-                return new List<ExpenseItemDto>();
-            }
-        }
+                var client = _httpClientFactory.CreateClient(clientName);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                if (!string.IsNullOrEmpty(authHeader))
+                    request.Headers.TryAddWithoutValidation("Authorization", authHeader);
 
-        private async Task<List<ChecklistItemDto>> GetChecklistAsync(int planId)
-        {
-            try
-            {
-                var client = _httpClientFactory.CreateClient("ChecklistService");
-                var result = await client.GetFromJsonAsync<List<ChecklistItemDto>>(
-                    $"api/travel-plans/{planId}/checklist");
-                return result ?? new List<ChecklistItemDto>();
+                using var response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("{Client} je vratio {Status} za {Url}", clientName, (int)response.StatusCode, url);
+                    return new List<T>();
+                }
+
+                return await response.Content.ReadFromJsonAsync<List<T>>() ?? new List<T>();
             }
-            catch
+            catch (Exception ex)
             {
-                return new List<ChecklistItemDto>();
+                _logger.LogError(ex, "Poziv ka {Client} nije uspio ({Url})", clientName, url);
+                return new List<T>();
             }
         }
     }

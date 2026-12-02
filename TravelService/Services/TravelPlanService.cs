@@ -11,15 +11,18 @@ namespace TravelService.Services
         private readonly AppDbContext _context;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly TokenCacheService _tokenCache;
+        private readonly ILogger<TravelPlanService> _logger;
 
         public TravelPlanService(
             AppDbContext context,
             IHttpClientFactory httpClientFactory,
-            TokenCacheService tokenCache)
+            TokenCacheService tokenCache,
+            ILogger<TravelPlanService> logger)
         {
             _context = context;
             _httpClientFactory = httpClientFactory;
             _tokenCache = tokenCache;
+            _logger = logger;
         }
 
         public async Task<List<TravelPlanResponseDto>> GetAll(int userId)
@@ -44,6 +47,15 @@ namespace TravelService.Services
                 result.Add(await MapToDto(plan));
 
             return result;
+        }
+
+        public async Task<(DateTime Start, DateTime End)?> GetDateRange(int id)
+        {
+            var range = await _context.TravelPlans
+                .Where(p => p.Id == id)
+                .Select(p => new { p.StartDate, p.EndDate })
+                .FirstOrDefaultAsync();
+            return range == null ? null : (range.StartDate, range.EndDate);
         }
 
         public async Task<TravelPlanResponseDto?> GetById(int id, int userId, string role)
@@ -106,7 +118,9 @@ namespace TravelService.Services
 
             if (plan == null) return false;
 
-            await DeleteCrossServiceDataAsync(id);
+            // Plan se briše tek kad su obrisani i troškovi i checklista; inače bi ostali bez vlasnika.
+            if (!await DeleteCrossServiceDataAsync(id))
+                throw new HttpRequestException($"Brisanje povezanih podataka za plan {id} nije uspjelo.");
 
             await _tokenCache.RemoveByPlanIdAsync(id);
 
@@ -121,30 +135,54 @@ namespace TravelService.Services
                 .Where(p => p.UserId == userId)
                 .ToListAsync();
 
+            // Brišu se samo planovi čiji su povezani podaci uspješno obrisani.
+            // Ako bilo koji ne uspije, na kraju se baca izuzetak (pozivalac ne briše korisnika), a ponovni pokušaj je siguran.
+            var cleaned = new List<TravelPlan>();
+            var anyFailed = false;
+
             foreach (var plan in plans)
-                await DeleteCrossServiceDataAsync(plan.Id);
+            {
+                if (await DeleteCrossServiceDataAsync(plan.Id))
+                    cleaned.Add(plan);
+                else
+                    anyFailed = true;
+            }
 
-            await _tokenCache.RemoveByPlanIdsAsync(plans.Select(p => p.Id));
+            if (cleaned.Count > 0)
+            {
+                await _tokenCache.RemoveByPlanIdsAsync(cleaned.Select(p => p.Id));
+                _context.TravelPlans.RemoveRange(cleaned);
+                await _context.SaveChangesAsync();
+            }
 
-            _context.TravelPlans.RemoveRange(plans);
-            await _context.SaveChangesAsync();
+            if (anyFailed)
+                throw new HttpRequestException($"Brisanje povezanih podataka nije uspjelo za sve planove korisnika {userId}.");
         }
 
-        private async Task DeleteCrossServiceDataAsync(int planId)
+        // Vraća true samo ako su oba servisa potvrdila brisanje (2xx).
+        private async Task<bool> DeleteCrossServiceDataAsync(int planId)
+        {
+            var expensesOk = await TryDeleteAsync("ExpenseService", $"api/travel-plans/{planId}/expenses");
+            var checklistOk = await TryDeleteAsync("ChecklistService", $"api/travel-plans/{planId}/checklist");
+            return expensesOk && checklistOk;
+        }
+
+        private async Task<bool> TryDeleteAsync(string clientName, string url)
         {
             try
             {
-                var expClient = _httpClientFactory.CreateClient("ExpenseService");
-                await expClient.DeleteAsync($"api/travel-plans/{planId}/expenses");
-            }
-            catch { }
+                var client = _httpClientFactory.CreateClient(clientName);
+                using var response = await client.DeleteAsync(url);
+                if (response.IsSuccessStatusCode) return true;
 
-            try
-            {
-                var chkClient = _httpClientFactory.CreateClient("ChecklistService");
-                await chkClient.DeleteAsync($"api/travel-plans/{planId}/checklist");
+                _logger.LogWarning("{Client} je vratio {Status} za DELETE {Url}", clientName, (int)response.StatusCode, url);
+                return false;
             }
-            catch {  }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "DELETE ka {Client} nije uspio ({Url})", clientName, url);
+                return false;
+            }
         }
 
         private async Task<decimal> GetTotalSpent(int planId)
@@ -156,8 +194,9 @@ namespace TravelService.Services
                     $"api/travel-plans/{planId}/expenses/total");
                 return response?.TotalSpent ?? 0;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "Ukupni trošak plana {PlanId} nije dostupan, prikazuje se 0", planId);
                 return 0;
             }
         }

@@ -11,15 +11,18 @@ namespace TravelService.Services
         private readonly AppDbContext _context;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly TokenCacheService _tokenCache;
+        private readonly ILogger<SharedPlanService> _logger;
 
         public SharedPlanService(
             AppDbContext context,
             IHttpClientFactory httpClientFactory,
-            TokenCacheService tokenCache)
+            TokenCacheService tokenCache,
+            ILogger<SharedPlanService> logger)
         {
             _context = context;
             _httpClientFactory = httpClientFactory;
             _tokenCache = tokenCache;
+            _logger = logger;
         }
 
         public async Task<SharedPlanResponseDto> Create(int planId, CreateSharedPlanDto dto)
@@ -60,22 +63,34 @@ namespace TravelService.Services
 
             if (shared == null) return (null, null, new List<ChecklistItemDto>());
 
-            var checklist = await GetChecklistForPlan(shared.TravelPlan.Id);
+            var checklist = await GetChecklistForPlan(shared.TravelPlan.Id, token);
 
             return (shared.TravelPlan, shared.AccessType, checklist);
         }
 
-        private async Task<List<ChecklistItemDto>> GetChecklistForPlan(int planId)
+        // Prosljeđuje shared token, pa ChecklistService može preko access-check endpointa
+        // potvrditi da link važi za ovaj plan.
+        private async Task<List<ChecklistItemDto>> GetChecklistForPlan(int planId, string sharedToken)
         {
             try
             {
                 var client = _httpClientFactory.CreateClient("ChecklistService");
-                var result = await client.GetFromJsonAsync<List<ChecklistItemDto>>(
-                    $"api/travel-plans/{planId}/checklist");
-                return result ?? new List<ChecklistItemDto>();
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"api/travel-plans/{planId}/checklist");
+                request.Headers.TryAddWithoutValidation("X-Shared-Token", sharedToken);
+
+                using var response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("ChecklistService je vratio {Status} za plan {PlanId}", (int)response.StatusCode, planId);
+                    return new List<ChecklistItemDto>();
+                }
+
+                return await response.Content.ReadFromJsonAsync<List<ChecklistItemDto>>()
+                       ?? new List<ChecklistItemDto>();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Poziv ka ChecklistService nije uspio za plan {PlanId}", planId);
                 return new List<ChecklistItemDto>();
             }
         }

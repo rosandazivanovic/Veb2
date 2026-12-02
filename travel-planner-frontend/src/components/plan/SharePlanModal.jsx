@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import sharedPlanService from '../../services/sharedPlanService';
 import { createShareModel } from '../../models/Share';
 import { formatDate } from '../../utils/formatDate';
+import { getErrorMessage } from '../../utils/apiError';
 
 export default function SharePlanModal({ planId, onClose }) {
     const [shareData, setShareData] = useState(null);
@@ -17,10 +18,12 @@ export default function SharePlanModal({ planId, onClose }) {
     const handleGenerate = async () => {
         setLoading(true);
         try {
-            const res = await sharedPlanService.create(planId, form);
+            // Server dozvoljava 1-30 dana; ručno upisana vrijednost van tog raspona se ispravlja.
+            const days = Math.min(30, Math.max(1, Math.trunc(Number(form.expiresInDays)) || 7));
+            const res = await sharedPlanService.create(planId, { ...form, expiresInDays: days });
             setShareData(res.data);
-        } catch {
-            alert('Greška pri generisanju linka');
+        } catch (err) {
+            alert(getErrorMessage(err, 'Greška pri generisanju linka'));
         } finally {
             setLoading(false);
         }

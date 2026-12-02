@@ -73,7 +73,7 @@ namespace UserService.Services
     };
 
             var key = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+                Encoding.UTF8.GetBytes((_config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key nije podešen u appsettings.json."))));
 
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 

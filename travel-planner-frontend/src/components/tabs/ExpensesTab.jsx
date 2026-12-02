@@ -6,7 +6,9 @@ import { CATEGORY_META, CATEGORIES } from '../../constants/expenseCategories';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
-export default function ExpensesTab({ planId, plan }) {
+import { getErrorMessage } from '../../utils/apiError';
+import { getPlanRange, checkNotAfterPlanEnd } from '../../utils/planDates';
+export default function ExpensesTab({ planId, plan, onChange }) {
     const { expenses, loading, error, addExpense, updateExpense, deleteExpense } = useExpenses(planId);
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState(null);
@@ -27,6 +29,12 @@ export default function ExpensesTab({ planId, plan }) {
         setShowForm(false);
     };
 
+    const toggleForm = () => {
+        const wasOpen = showForm;
+        resetForm();
+        if (!wasOpen) setShowForm(true);
+    };
+
     const handleEdit = (expense) => {
         setFormData({
             ...createExpenseModel(expense),
@@ -41,6 +49,10 @@ export default function ExpensesTab({ planId, plan }) {
         if (!formData.name) newErrors.name = 'Naziv je obavezan';
         if (!formData.amount || Number(formData.amount) <= 0) newErrors.amount = 'Iznos mora biti veći od 0';
         if (!formData.date) newErrors.date = 'Datum je obavezan';
+        else {
+            const rangeError = checkNotAfterPlanEnd(plan, formData.date);
+            if (rangeError) newErrors.date = rangeError;
+        }
         return newErrors;
     };
 
@@ -52,14 +64,16 @@ export default function ExpensesTab({ planId, plan }) {
             const payload = { ...formData, amount: Number(formData.amount) };
             if (editItem) {
                 await updateExpense(editItem.id, payload);
+                onChange?.();
                 showToast('Trošak uspješno ažuriran');
             } else {
                 await addExpense(payload);
+                onChange?.();
                 showToast('Trošak uspješno dodan');
             }
             resetForm();
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri čuvanju troška', 'error');
+            showToast(getErrorMessage(err, 'Greška pri čuvanju troška'), 'error');
         }
     };
 
@@ -67,9 +81,10 @@ export default function ExpensesTab({ planId, plan }) {
         if (!window.confirm('Obrisati trošak?')) return;
         try {
             await deleteExpense(id);
+            onChange?.();
             showToast('Trošak uspješno obrisan');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri brisanju', 'error');
+            showToast(getErrorMessage(err, 'Greška pri brisanju'), 'error');
         }
     };
 
@@ -94,7 +109,7 @@ export default function ExpensesTab({ planId, plan }) {
                 </div>
                 <button
                     className="btn-primary"
-                    onClick={() => setShowForm(!showForm)}
+                    onClick={toggleForm}
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                     <FiPlus size={15} />
@@ -179,7 +194,7 @@ export default function ExpensesTab({ planId, plan }) {
                         <div className="form-group">
                             <label>Datum *</label>
                             <input
-                                type="date" value={formData.date}
+                                type="date" value={formData.date} max={getPlanRange(plan).max}
                                 onChange={e => setFormData({ ...formData, date: e.target.value })}
                             />
                             {errors.date && <span className="error">{errors.date}</span>}

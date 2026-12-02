@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
+import { getErrorMessage } from '../utils/apiError';
 
 export default function RegisterPage() {
     const [formData, setFormData] = useState({ name: '', email: '', password: '' });
@@ -44,7 +45,7 @@ export default function RegisterPage() {
             );
             navigate('/');
         } catch (err) {
-            setServerError(err.response?.data?.message || 'Greška pri registraciji');
+            setServerError(getErrorMessage(err, 'Greška pri registraciji'));
         } finally {
             setLoading(false);
         }

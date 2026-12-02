@@ -75,6 +75,10 @@ namespace ExpenseService.Filters
                 return;
             }
 
+            // Kraj putovanja koristi kontroler za provjeru datuma troška.
+            if (result.EndDate.HasValue)
+                context.HttpContext.Items["PlanEnd"] = result.EndDate.Value;
+
             await next();
         }
 
@@ -82,6 +86,8 @@ namespace ExpenseService.Filters
         {
             public bool HasAccess { get; set; }
             public bool CanEdit { get; set; }
+            public DateTime? StartDate { get; set; }
+            public DateTime? EndDate { get; set; }
         }
     }
 }

@@ -9,7 +9,7 @@ import ChecklistTab from '../components/tabs/ChecklistTab';
 import SharePlanModal from '../components/plan/SharePlanModal';
 import EditPlanModal from '../components/plan/EditPlanModal';
 import { formatDate } from '../utils/formatDate';
-import { storage } from '../services/storage';
+import api from '../services/api';
 
 
 export default function PlanDetailPage() {
@@ -32,20 +32,18 @@ export default function PlanDetailPage() {
         return () => { mounted = false; };
     }, [id, navigate]);
 
+    // Osvježava zaglavlje (potrošeno/preostalo) nakon izmjene troškova.
+    const refreshPlan = () => {
+        travelPlanService.getById(id)
+            .then(res => setPlan(res.data))
+            .catch(() => { /* zaglavlje ostaje staro, ne prekidamo rad korisnika */ });
+    };
+
     const handleExportPdf = async () => {
         try {
-            const token = storage.get('token');
-            const url = `${import.meta.env.VITE_API_URL}/travel-plans/${id}/pdf`;
-           
-            const response = await fetch(url, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error(`Status: ${response.status}`);
-            }
-
-            const blob = await response.blob();
+            // Preko axios instance, pa 401 (istekao token) prođe kroz isti interceptor kao ostali pozivi.
+            const response = await api.get(`/travel-plans/${id}/pdf`, { responseType: 'blob' });
+            const blob = response.data;
             const objectUrl = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = objectUrl;
@@ -78,7 +76,7 @@ export default function PlanDetailPage() {
         ? Math.min(100, Math.round((plan.totalSpent / plan.budget) * 100))
         : 0;
 
-    const nights = Math.ceil(
+    const nights = Math.round(
         (new Date(plan.endDate) - new Date(plan.startDate)) / (1000 * 60 * 60 * 24)
     );
 
@@ -244,9 +242,9 @@ export default function PlanDetailPage() {
                 </div>
 
                 <div className="tab-content">
-                    {activeTab === 'destinations' && <DestinationsTab planId={id} />}
-                    {activeTab === 'activities' && <ActivitiesTab planId={id} />}
-                    {activeTab === 'expenses' && <ExpensesTab planId={id} plan={plan} />}
+                    {activeTab === 'destinations' && <DestinationsTab planId={id} plan={plan} />}
+                    {activeTab === 'activities' && <ActivitiesTab planId={id} plan={plan} />}
+                    {activeTab === 'expenses' && <ExpensesTab planId={id} plan={plan} onChange={refreshPlan} />}
                     {activeTab === 'checklist' && <ChecklistTab planId={id} />}
                 </div>
             </div>

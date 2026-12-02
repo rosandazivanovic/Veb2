@@ -9,7 +9,7 @@ namespace TravelService.DTOs
         [RegularExpression("^(VIEW|EDIT)$", ErrorMessage = "AccessType mora biti VIEW ili EDIT.")]
         public string AccessType { get; set; } = "VIEW";
 
-        [Range(1, 365, ErrorMessage = "ExpiresInDays mora biti između 1 i 365.")]
+        [Range(1, 30, ErrorMessage = "ExpiresInDays mora biti između 1 i 30.")]
         public int ExpiresInDays { get; set; } = 7;
     }
 

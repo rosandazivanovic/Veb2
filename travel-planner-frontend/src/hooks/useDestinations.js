@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import destinationService from '../services/destinationService';
+import { getErrorMessage } from '../utils/apiError';
 
 export function useDestinations(planId) {
     const [destinations, setDestinations] = useState([]);
@@ -10,7 +11,7 @@ export function useDestinations(planId) {
         let mounted = true;
         destinationService.getAll(planId)
             .then(res => { if (mounted) setDestinations(res.data); })
-            .catch(err => { if (mounted) setError(err.response?.data?.message || 'Greška pri učitavanju destinacija'); })
+            .catch(err => { if (mounted) setError(getErrorMessage(err, 'Greška pri učitavanju destinacija')); })
             .finally(() => { if (mounted) setLoading(false); });
         return () => { mounted = false; };
     }, [planId]);

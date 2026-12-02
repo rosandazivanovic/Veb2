@@ -19,6 +19,7 @@ export default function SharedPlanPage() {
     const [activities, setActivities] = useState([]);
     const [checklistItems, setChecklistItems] = useState([]);
     const [expenses, setExpenses] = useState([]);
+    const [expensesFailed, setExpensesFailed] = useState(false);
 
     useEffect(() => {
         sharedPlanService.getByToken(token)
@@ -36,7 +37,7 @@ export default function SharedPlanPage() {
         if (!data?.plan?.id) return;
         sharedApi.get(`/travel-plans/${data.plan.id}/expenses`)
             .then(res => setExpenses(res.data || []))
-            .catch(() => setExpenses([]));
+            .catch(() => { setExpenses([]); setExpensesFailed(true); });
     }, [data?.plan?.id, sharedApi]);
 
     if (loading) return (
@@ -58,7 +59,7 @@ export default function SharedPlanPage() {
 
     const { plan, accessType } = data;
     const canEdit = accessType === 'EDIT';
-    const nights = Math.ceil(
+    const nights = Math.round(
         (new Date(plan.endDate) - new Date(plan.startDate)) / (1000 * 60 * 60 * 24)
     );
     const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
@@ -127,8 +128,8 @@ export default function SharedPlanPage() {
             }}>
                 {[
                     { label: 'Budžet', value: `${plan.budget} €`, color: '#f59e0b' },
-                    { label: 'Potrošeno', value: `${totalSpent.toFixed(2)} €`, color: '#e74c3c' },
-                    { label: 'Preostalo', value: `${(plan.budget - totalSpent).toFixed(2)} €`, color: '#10b981' },
+                    { label: 'Potrošeno', value: expensesFailed ? '—' : `${totalSpent.toFixed(2)} €`, color: '#e74c3c' },
+                    { label: 'Preostalo', value: expensesFailed ? '—' : `${(plan.budget - totalSpent).toFixed(2)} €`, color: '#10b981' },
                 ].map(({ label, value, color }) => (
                     <div key={label} style={{
                         background: 'white', border: '1px solid var(--line)',
@@ -157,6 +158,7 @@ export default function SharedPlanPage() {
             )}
 
             <SharedDestinations
+                plan={plan}
                 planId={plan.id}
                 destinations={destinations}
                 setDestinations={setDestinations}
@@ -165,6 +167,7 @@ export default function SharedPlanPage() {
             />
 
             <SharedActivities
+                plan={plan}
                 planId={plan.id}
                 activities={activities}
                 setActivities={setActivities}
@@ -173,6 +176,7 @@ export default function SharedPlanPage() {
             />
 
             <SharedExpenses
+                plan={plan}
                 planId={plan.id}
                 expenses={expenses}
                 setExpenses={setExpenses}

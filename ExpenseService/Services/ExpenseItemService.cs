@@ -40,9 +40,9 @@ namespace ExpenseService.Services
             return MapToDto(expense);
         }
 
-        public async Task<ExpenseResponseDto?> Update(int id, CreateExpenseDto dto)
+        public async Task<ExpenseResponseDto?> Update(int planId, int id, CreateExpenseDto dto)
         {
-            var expense = await _context.Expenses.FindAsync(id);
+            var expense = await _context.Expenses.FirstOrDefaultAsync(e => e.Id == id && e.TravelPlanId == planId);
             if (expense == null) return null;
 
             expense.Name = dto.Name;
@@ -55,9 +55,9 @@ namespace ExpenseService.Services
             return MapToDto(expense);
         }
 
-        public async Task<bool> Delete(int id)
+        public async Task<bool> Delete(int planId, int id)
         {
-            var expense = await _context.Expenses.FindAsync(id);
+            var expense = await _context.Expenses.FirstOrDefaultAsync(e => e.Id == id && e.TravelPlanId == planId);
             if (expense == null) return false;
 
             _context.Expenses.Remove(expense);

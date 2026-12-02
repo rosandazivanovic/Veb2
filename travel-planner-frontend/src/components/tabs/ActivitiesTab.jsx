@@ -5,6 +5,8 @@ import { createActivityModel } from '../../models/Activity';
 import { STATUS } from '../../constants/activityStatuses';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { getErrorMessage } from '../../utils/apiError';
+import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
 const WEEKDAYS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 
@@ -35,7 +37,7 @@ const buildCalendarDays = (date) => {
     return days;
 };
 
-export default function ActivitiesTab({ planId }) {
+export default function ActivitiesTab({ planId, plan }) {
     const { activities, loading,error, addActivity, updateActivity, deleteActivity } = useActivities(planId);
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState(null);
@@ -50,6 +52,12 @@ export default function ActivitiesTab({ planId }) {
         setErrors({});
         setEditItem(null);
         setShowForm(false);
+    };
+
+    const toggleForm = () => {
+        const wasOpen = showForm;
+        resetForm();
+        if (!wasOpen) setShowForm(true);
     };
 
     const handleEdit = (activity) => {
@@ -74,6 +82,10 @@ export default function ActivitiesTab({ planId }) {
         const err = {};
         if (!formData.name) err.name = 'Naziv je obavezan';
         if (!formData.date) err.date = 'Datum je obavezan';
+        else {
+            const rangeError = checkInPlanRange(plan, formData.date);
+            if (rangeError) err.date = rangeError;
+        }
         if (formData.estimatedCost !== '' && Number(formData.estimatedCost) < 0)
             err.estimatedCost = 'Trošak ne može biti negativan';
         return err;
@@ -94,7 +106,7 @@ export default function ActivitiesTab({ planId }) {
             }
             resetForm();
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri čuvanju aktivnosti', 'error');
+            showToast(getErrorMessage(err, 'Greška pri čuvanju aktivnosti'), 'error');
         }
     };
 
@@ -104,7 +116,7 @@ export default function ActivitiesTab({ planId }) {
             await deleteActivity(id);
             showToast('Aktivnost uspješno obrisana');
         } catch (err) {
-            showToast(err.response?.data?.message || 'Greška pri brisanju', 'error');
+            showToast(getErrorMessage(err, 'Greška pri brisanju'), 'error');
         }
     };
 
@@ -154,7 +166,7 @@ export default function ActivitiesTab({ planId }) {
                             </button>
                         ))}
                     </div>
-                    <button className="btn-primary" onClick={() => setShowForm(v => !v)}
+                    <button className="btn-primary" onClick={toggleForm}
                         style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <FiPlus size={15} />
                         Dodaj aktivnost
@@ -186,14 +198,14 @@ export default function ActivitiesTab({ planId }) {
                     <div className="form-row">
                         <div className="form-group">
                             <label>Datum *</label>
-                            <input type="date" value={formData.date}
+                            <input type="date" value={formData.date} min={getPlanRange(plan).min} max={getPlanRange(plan).max}
                                 onChange={e => setFormData({ ...formData, date: e.target.value })} />
                             {errors.date && <span className="error">{errors.date}</span>}
                         </div>
                         <div className="form-group">
                             <label>Vrijeme</label>
                             <input type="time" value={formData.time?.substring(0, 5)}
-                                onChange={e => setFormData({ ...formData, time: e.target.value + ':00' })} />
+                                onChange={e => setFormData({ ...formData, time: e.target.value ? e.target.value + ':00' : '00:00:00' })} />
                         </div>
                     </div>
                     <div className="form-row">

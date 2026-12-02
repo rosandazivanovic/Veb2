@@ -2,7 +2,7 @@ import api from './api';
 
 const sharedPlanService = {
     create: (planId, data) => api.post(`/shared-plans/${planId}`, data),
-    getByToken: (token) => api.get(`/shared-plans/${token}`),
+    getByToken: (token) => api.get(`/shared-plans/${token}`, { skipAuthRedirect: true }),
 };
 
 export default sharedPlanService;

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using UserService.DTOs;
 using UserService.Services;
 
@@ -38,6 +39,9 @@ namespace UserService.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            if (IsCurrentUser(id) && dto.Role != "admin")
+                return BadRequest(new { message = "Ne možete sebi oduzeti admin ulogu." });
+
             var updated = await _service.UpdateRoleAsync(id, dto.Role);
             if (updated == null) return NotFound();
 
@@ -47,10 +51,23 @@ namespace UserService.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _service.DeleteAsync(id);
-            if (!result) return NotFound();
+            if (IsCurrentUser(id))
+                return BadRequest(new { message = "Ne možete obrisati sopstveni nalog." });
 
-            return NoContent();
+            try
+            {
+                var result = await _service.DeleteAsync(id);
+                if (!result) return NotFound();
+
+                return NoContent();
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, korisnik nije obrisan. Pokušajte ponovo." });
+            }
         }
+
+        private bool IsCurrentUser(int id) =>
+            int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var currentId) && currentId == id;
     }
 }

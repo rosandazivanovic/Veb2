@@ -53,7 +53,7 @@ namespace UserService
                         ValidIssuer = _configuration["Jwt:Issuer"],
                         ValidAudience = _configuration["Jwt:Audience"],
                         IssuerSigningKey = new SymmetricSecurityKey(
-                            Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!)),
+                            Encoding.UTF8.GetBytes((_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key nije podešen u appsettings.json.")))),
                         ClockSkew = TimeSpan.Zero
                     };
                 });
@@ -74,7 +74,8 @@ namespace UserService
             {
                 var context = scope.ServiceProvider.GetRequiredService<UserDbContext>();
                 context.Database.Migrate();
-                DbSeeder.SeedAdminAsync(context).GetAwaiter().GetResult();
+                var seederLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DbSeeder");
+                DbSeeder.SeedAdminAsync(context, _configuration, seederLogger).GetAwaiter().GetResult();
             }
         }
     }
