@@ -118,7 +118,6 @@ namespace TravelService.Services
 
             if (plan == null) return false;
 
-            // Plan se briše tek kad su obrisani i troškovi i checklista; inače bi ostali bez vlasnika.
             if (!await DeleteCrossServiceDataAsync(id))
                 throw new HttpRequestException($"Brisanje povezanih podataka za plan {id} nije uspjelo.");
 
@@ -135,8 +134,6 @@ namespace TravelService.Services
                 .Where(p => p.UserId == userId)
                 .ToListAsync();
 
-            // Brišu se samo planovi čiji su povezani podaci uspješno obrisani.
-            // Ako bilo koji ne uspije, na kraju se baca izuzetak (pozivalac ne briše korisnika), a ponovni pokušaj je siguran.
             var cleaned = new List<TravelPlan>();
             var anyFailed = false;
 
@@ -159,7 +156,6 @@ namespace TravelService.Services
                 throw new HttpRequestException($"Brisanje povezanih podataka nije uspjelo za sve planove korisnika {userId}.");
         }
 
-        // Vraća true samo ako su oba servisa potvrdila brisanje (2xx).
         private async Task<bool> DeleteCrossServiceDataAsync(int planId)
         {
             var expensesOk = await TryDeleteAsync("ExpenseService", $"api/travel-plans/{planId}/expenses");

@@ -1,4 +1,5 @@
 ﻿using ExpenseService.DTOs;
+using TravelPlanner.Auditing;
 using ExpenseService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,8 +18,6 @@ namespace ExpenseService.Controllers
             _service = service;
         }
 
-        // Trošak može nastati prije putovanja (karta, smještaj), ali ne poslije njegovog kraja.
-        // Kraj putovanja stiže iz TravelService-a preko filtera.
         private string? ValidateDate(DateTime date)
         {
             if (HttpContext.Items["PlanEnd"] is DateTime end && date.Date > end.Date)
@@ -88,9 +87,13 @@ namespace ExpenseService.Controllers
             var expected = config["InternalServiceSecret"];
 
             if (!global::ExpenseService.Security.InternalSecret.IsValid(secret, expected))
+            {
+                HttpContext.Audit().Log(AuditActions.InternalSecretFailure, AuditOutcome.Denied, "expenses.delete_all_for_plan");
                 return Unauthorized();
+            }
 
             await _service.DeleteAllForPlan(planId);
+            HttpContext.Audit().Log(AuditActions.PlanCleanup, AuditOutcome.Success, $"planId:{planId}", "expenses_deleted");
             return NoContent();
         }
 
@@ -102,7 +105,10 @@ namespace ExpenseService.Controllers
             var expected = config["InternalServiceSecret"];
 
             if (!global::ExpenseService.Security.InternalSecret.IsValid(secret, expected))
+            {
+                HttpContext.Audit().Log(AuditActions.InternalSecretFailure, AuditOutcome.Denied, "expenses.total");
                 return Unauthorized();
+            }
 
             var total = await _service.GetTotalSpent(planId);
             return Ok(new { totalSpent = total });

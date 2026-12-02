@@ -15,8 +15,6 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
     response => response,
     error => {
-        // 401 na login/register znači pogrešne podatke, ne istekao token.
-        // Tu ne smijemo preusmjeravati, inače se stranica ponovo učita i poruka o grešci nestane.
         const url = error.config?.url ?? '';
         const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/register');
 

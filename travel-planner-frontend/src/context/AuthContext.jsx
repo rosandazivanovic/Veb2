@@ -3,7 +3,6 @@ import { storage } from '../services/storage';
 
 const AuthContext = createContext();
 
-// Čita datum isteka iz JWT-a (bez provjere potpisa, to radi server).
 function isTokenExpired(jwt) {
     try {
         const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
@@ -55,5 +54,4 @@ export function AuthProvider({ children }) {
     );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

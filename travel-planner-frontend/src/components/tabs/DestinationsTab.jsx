@@ -29,7 +29,6 @@ export default function DestinationsTab({ planId, plan }) {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [planId]);
 
     const resetForm = () => {

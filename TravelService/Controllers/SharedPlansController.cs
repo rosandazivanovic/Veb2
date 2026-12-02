@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TravelService.DTOs;
@@ -29,15 +30,19 @@ namespace TravelService.Controllers
             if (dto.AccessType != "VIEW" && dto.AccessType != "EDIT")
                 return BadRequest(new { message = "AccessType mora biti VIEW ili EDIT." });
 
-            // Link može napraviti samo vlasnik plana (ili admin).
             var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "user";
 
             var plan = await _travelPlanService.GetById(planId, userId, role);
             if (plan == null)
+            {
+                HttpContext.Audit().Log(AuditActions.ShareCreate, AuditOutcome.Denied, $"planId:{planId}", "not_found_or_not_owner");
                 return NotFound(new { message = "Plan putovanja nije pronađen." });
+            }
 
             var result = await _service.Create(planId, dto);
+            HttpContext.Audit().Log(AuditActions.ShareCreate, AuditOutcome.Success, $"planId:{planId}",
+                $"access={dto.AccessType};days={dto.ExpiresInDays};token:{AuditLogger.Fingerprint(result.Token)}");
             return Ok(result);
         }
 
@@ -46,7 +51,13 @@ namespace TravelService.Controllers
         {
             var (plan, accessType, checklist) = await _service.GetByToken(token);
             if (plan == null)
+            {
+                HttpContext.Audit().Log(AuditActions.ShareAccess, AuditOutcome.Failure, $"token:{AuditLogger.Fingerprint(token)}", "invalid_or_expired");
                 return Unauthorized(new { message = "Token nije validan ili je istekao." });
+            }
+
+            HttpContext.Audit().Log(AuditActions.ShareAccess, AuditOutcome.Success, $"planId:{plan.Id}",
+                $"access={accessType};token:{AuditLogger.Fingerprint(token)}");
 
             return Ok(new
             {

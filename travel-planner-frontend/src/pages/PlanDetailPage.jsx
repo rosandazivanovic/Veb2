@@ -32,16 +32,14 @@ export default function PlanDetailPage() {
         return () => { mounted = false; };
     }, [id, navigate]);
 
-    // Osvježava zaglavlje (potrošeno/preostalo) nakon izmjene troškova.
     const refreshPlan = () => {
         travelPlanService.getById(id)
             .then(res => setPlan(res.data))
-            .catch(() => { /* zaglavlje ostaje staro, ne prekidamo rad korisnika */ });
+            .catch(() => {});
     };
 
     const handleExportPdf = async () => {
         try {
-            // Preko axios instance, pa 401 (istekao token) prođe kroz isti interceptor kao ostali pozivi.
             const response = await api.get(`/travel-plans/${id}/pdf`, { responseType: 'blob' });
             const blob = response.data;
             const objectUrl = window.URL.createObjectURL(blob);

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,8 @@ namespace UserService
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddAuditing(_configuration, "user");
+
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                   ?? Array.Empty<string>();
 
@@ -39,6 +42,7 @@ namespace UserService
                 options.UseSqlServer(_configuration.GetConnectionString("DefaultConnection")));
 
             services.AddScoped<AuthService>();
+            services.AddSingleton<LoginAttemptTracker>();
             services.AddHttpClient<UserAdminService>();
 
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -64,6 +68,8 @@ namespace UserService
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseCorrelationId(trustIncoming: true);
+            app.UseAccessDeniedAudit();
             app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();

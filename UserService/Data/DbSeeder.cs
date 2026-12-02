@@ -10,10 +10,6 @@ namespace UserService.Data
 {
     public static class DbSeeder
     {
-        /// <summary>
-        /// Kreira prvog admina samo ako u bazi nema nijednog. Podaci dolaze iz konfiguracije
-        /// (AdminSeed:Email i AdminSeed:Password), a ne iz koda, pa nema ugrađene lozinke u repozitoriju.
-        /// </summary>
         public static async Task SeedAdminAsync(UserDbContext context, IConfiguration configuration, ILogger logger)
         {
             if (await context.Users.AnyAsync(u => u.Role == "admin"))
@@ -57,8 +53,6 @@ namespace UserService.Data
             }
             catch (DbUpdateException ex)
             {
-                // Više instanci servisa se pokreće istovremeno: druga je već upisala admina
-                // (jedinstveni indeks na Email). To nije greška, samo nastavljamo.
                 logger.LogInformation(ex, "Admin nalog je u međuvremenu kreirala druga instanca servisa.");
             }
         }

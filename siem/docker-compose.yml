@@ -1,0 +1,56 @@
+# Elastic Stack za Travel Planner (samo za lokalni razvoj i diplomski rad).
+# Pokretanje:  docker compose up -d     Zaustavljanje:  docker compose down
+# Kibana: http://localhost:5601         Elasticsearch: http://localhost:9200
+#
+# Napomena: bezbjednost Elastica je ovdje namjerno isključena (xpack.security.enabled=false)
+# jer radi samo na lokalnom računaru. U produkciji bi bila uključena (TLS, lozinke, uloge).
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: tp-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    mem_limit: 2g
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    container_name: tp-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    mem_limit: 1g
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.3
+    container_name: tp-filebeat
+    user: root
+    # --strict.perms=false: konfiguracija dolazi sa Windows foldera, pa Linux ne vidi "ispravne" dozvole
+    command: filebeat -e --strict.perms=false
+    volumes:
+      - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      # Folder u koji servisi upisuju audit događaje (Audit:LogDirectory), samo za čitanje
+      - C:/TravelPlannerLogs:/logs:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+volumes:
+  es-data:
+  filebeat-data:

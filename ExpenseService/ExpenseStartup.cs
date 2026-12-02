@@ -1,4 +1,5 @@
 ﻿using ExpenseService.Data;
+using TravelPlanner.Auditing;
 using ExpenseService.Filters;
 using ExpenseService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -20,6 +21,8 @@ namespace ExpenseService
 
         public void ConfigureServices(IServiceCollection services)
         {
+            services.AddAuditing(_configuration, "expense");
+
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                  ?? Array.Empty<string>();
 
@@ -67,6 +70,8 @@ namespace ExpenseService
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseCorrelationId(trustIncoming: true);
+            app.UseAccessDeniedAudit();
             app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();

@@ -75,7 +75,6 @@ namespace UserService.Services
                 $"{_config["TravelServiceUrl"]}/api/travel-plans/internal/by-user/{id}");
             request.Headers.Add("X-Internal-Secret", _config["InternalServiceSecret"]);
 
-            // Korisnik se briše tek kad TravelService potvrdi brisanje njegovih podataka.
             using var response = await _httpClient.SendAsync(request);
             if (!response.IsSuccessStatusCode)
                 throw new HttpRequestException(

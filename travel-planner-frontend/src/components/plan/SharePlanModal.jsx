@@ -18,7 +18,6 @@ export default function SharePlanModal({ planId, onClose }) {
     const handleGenerate = async () => {
         setLoading(true);
         try {
-            // Server dozvoljava 1-30 dana; ručno upisana vrijednost van tog raspona se ispravlja.
             const days = Math.min(30, Math.max(1, Math.trunc(Number(form.expiresInDays)) || 7));
             const res = await sharedPlanService.create(planId, { ...form, expiresInDays: days });
             setShareData(res.data);

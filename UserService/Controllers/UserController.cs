@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using TravelPlanner.Auditing;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using UserService.DTOs;
@@ -40,11 +41,19 @@ namespace UserService.Controllers
                 return BadRequest(ModelState);
 
             if (IsCurrentUser(id) && dto.Role != "admin")
+            {
+                HttpContext.Audit().Log(AuditActions.UserRoleChange, AuditOutcome.Denied, $"userId:{id}", "self_demotion");
                 return BadRequest(new { message = "Ne možete sebi oduzeti admin ulogu." });
+            }
 
             var updated = await _service.UpdateRoleAsync(id, dto.Role);
-            if (updated == null) return NotFound();
+            if (updated == null)
+            {
+                HttpContext.Audit().Log(AuditActions.UserRoleChange, AuditOutcome.Failure, $"userId:{id}", "user_not_found");
+                return NotFound();
+            }
 
+            HttpContext.Audit().Log(AuditActions.UserRoleChange, AuditOutcome.Success, $"userId:{id}", $"newRole={dto.Role}");
             return Ok(updated);
         }
 
@@ -52,17 +61,26 @@ namespace UserService.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             if (IsCurrentUser(id))
+            {
+                HttpContext.Audit().Log(AuditActions.UserDelete, AuditOutcome.Denied, $"userId:{id}", "self_delete");
                 return BadRequest(new { message = "Ne možete obrisati sopstveni nalog." });
+            }
 
             try
             {
                 var result = await _service.DeleteAsync(id);
-                if (!result) return NotFound();
+                if (!result)
+                {
+                    HttpContext.Audit().Log(AuditActions.UserDelete, AuditOutcome.Failure, $"userId:{id}", "user_not_found");
+                    return NotFound();
+                }
 
+                HttpContext.Audit().Log(AuditActions.UserDelete, AuditOutcome.Success, $"userId:{id}");
                 return NoContent();
             }
             catch (HttpRequestException)
             {
+                HttpContext.Audit().Log(AuditActions.UserDelete, AuditOutcome.Failure, $"userId:{id}", "dependent_cleanup_failed");
                 return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, korisnik nije obrisan. Pokušajte ponovo." });
             }
         }
