@@ -36,6 +36,10 @@ namespace TravelPlanner.Auditing
         public const string InternalSecretFailure = "internal.secret_failure";
         public const string GatewayBlockedInternal = "gateway.blocked_internal";
         public const string GatewayUpstreamError = "gateway.upstream_error";
+
+        // Zdravlje servisa: neobradjena greska (HTTP 5xx) i periodicni znak zivota za pravilo R12.
+        public const string ServiceError = "service.error";
+        public const string ServiceHeartbeat = "service.heartbeat";
     }
 
     public static class AuditOutcome

@@ -14,6 +14,7 @@
   (Poređenje po broju događaja nije dovoljno: kad stari događaji izađu iz prozora od N minuta,
   novi napad može dati isti broj kao raniji alarm i ostati neprijavljen.)
   Polje delay_seconds je vrijeme od posljednjeg događaja do alarma (za mjerenje "vremena do alarma").
+  Pravila R12 i R13 nisu obično brojanje događaja, pa imaju svoje upite (Get-SilentServices, Get-SuccessAfterFailures).
   Pravila su opisana u docs/detection-rules.md.
 #>
 param(
@@ -21,7 +22,8 @@ param(
     [int]$Minutes = 15,
     [switch]$Loop,
     [int]$IntervalSeconds = 60,
-    [switch]$NoStore
+    [switch]$NoStore,
+    [int]$HeartbeatMinutes = 5
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -41,7 +43,12 @@ $rules = @(
     @{ Id = "R8";  Name = "Pogrešna interna tajna (direktan poziv servisa)";               Severity = "VISOKA";  Mitre = "T1190";            Action = "internal.secret_failure"; Outcome = $null;     GroupBy = "Service";  Threshold = 1 },
     @{ Id = "R9";  Name = "Promjena uloge korisnika (eskalacija privilegija)";             Severity = "VISOKA";  Mitre = "T1098";            Action = "user.role_change";        Outcome = "success"; GroupBy = "Subject";  Threshold = 1 },
     @{ Id = "R10"; Name = "Pokušaj pristupa internom endpointu kroz gateway";              Severity = "VISOKA";  Mitre = "T1190";            Action = "gateway.blocked_internal"; Outcome = $null;    GroupBy = "ClientIp"; Threshold = 1 },
-    @{ Id = "R11"; Name = "Greške servisa iza gateway-a (5xx)";                            Severity = "SREDNJA"; Mitre = "T1499 dostupnost"; Action = "gateway.upstream_error";  Outcome = $null;     GroupBy = "Path";     Threshold = 5 }
+    @{ Id = "R11"; Name = "Greške servisa iza gateway-a (5xx)";                            Severity = "SREDNJA"; Mitre = "T1499 dostupnost"; Action = "gateway.upstream_error";  Outcome = $null;     GroupBy = "Path";     Threshold = 5 },
+    # R12: servis više od $HeartbeatMinutes min nije poslao service.heartbeat (pao, zaglavio se ili logovi ne stižu).
+    @{ Id = "R12"; Name = "Servis ne šalje događaje (nema heartbeata)";                    Severity = "VISOKA";  Mitre = "T1562.006";        Kind = "silent";   GroupBy = "Service";  Threshold = 1; LookbackMinutes = 1440; CountLabel = "min bez heartbeata" },
+    # R13: na isti nalog najmanje 3 neuspjele prijave, pa uspješna (moguće pogođena lozinka).
+    @{ Id = "R13"; Name = "Uspješna prijava nakon niza neuspjelih";                        Severity = "SREDNJA"; Mitre = "T1110 / T1078";    Kind = "success_after_fail"; GroupBy = "Subject"; Threshold = 3; CountLabel = "neuspjelih pa uspjeh" },
+    @{ Id = "R14"; Name = "Neobrađena greška u servisu";                                   Severity = "SREDNJA"; Mitre = "T1499 dostupnost"; Action = "service.error";           Outcome = $null;     GroupBy = "Service";  Threshold = 1 }
 )
 
 function Invoke-Es([string]$Method, [string]$Path, $BodyObject) {
@@ -50,7 +57,70 @@ function Invoke-Es([string]$Method, [string]$Path, $BodyObject) {
     return Invoke-RestMethod -Method $Method -Uri "$Es/$Path" -ContentType "application/json; charset=utf-8" -Body $bytes
 }
 
+function New-Bucket([string]$key, [int]$count, $first, $last) {
+    return [pscustomobject]@{
+        key       = $key
+        doc_count = $count
+        first     = [pscustomobject]@{ value_as_string = $first.value_as_string }
+        last      = [pscustomobject]@{ value = $last.value; value_as_string = $last.value_as_string }
+    }
+}
+
+# R12: servisi koji su slali heartbeat u zadnjih 24 h, a zadnji je stariji od $HeartbeatMinutes min.
+# Servis koji nikad nije poslao heartbeat (stara verzija) ili ćuti duže od 24 h se ne prijavljuje.
+function Get-SilentServices($rule) {
+    $body = @{
+        size  = 0
+        query = @{ bool = @{ filter = @(
+            @{ range = @{ '@timestamp' = @{ gte = "now-$($rule.LookbackMinutes)m" } } },
+            @{ term  = @{ AuditAction = "service.heartbeat" } }
+        ) } }
+        aggs  = @{ g = @{ terms = @{ field = "Service"; size = 20 }; aggs = @{ last = @{ max = @{ field = '@timestamp' } } } } }
+    }
+    $r = Invoke-Es "Post" "$auditIndex/_search" $body
+    $nowMs = [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+    $out = @()
+    foreach ($b in @($r.aggregations.g.buckets)) {
+        $silentMin = ($nowMs - [double]$b.last.value) / 60000
+        if ($silentMin -ge $HeartbeatMinutes) {
+            $out += New-Bucket ([string]$b.key) ([int][math]::Floor($silentMin)) $b.last $b.last
+        }
+    }
+    return $out
+}
+
+# R13: po nalogu (Subject = email) broj neuspjelih prijava i vrijeme posljednje uspješne u prozoru.
+# Alarm ako ima >= Threshold neuspjelih i uspješna prijava DOĐE POSLIJE prve neuspjele.
+function Get-SuccessAfterFailures($rule) {
+    $body = @{
+        size  = 0
+        query = @{ bool = @{ filter = @(
+            @{ range = @{ '@timestamp' = @{ gte = "now-$($Minutes)m" } } },
+            @{ term  = @{ AuditAction = "auth.login" } }
+        ) } }
+        aggs  = @{ g = @{
+            terms = @{ field = "Subject"; size = 50 }
+            aggs  = @{
+                fail = @{ filter = @{ term = @{ AuditOutcome = "failure" } }; aggs = @{ first = @{ min = @{ field = '@timestamp' } } } }
+                ok   = @{ filter = @{ term = @{ AuditOutcome = "success" } }; aggs = @{ last  = @{ max = @{ field = '@timestamp' } } } }
+            }
+        } }
+    }
+    $r = Invoke-Es "Post" "$auditIndex/_search" $body
+    $out = @()
+    foreach ($b in @($r.aggregations.g.buckets)) {
+        if ($b.fail.doc_count -ge $rule.Threshold -and $b.ok.doc_count -gt 0 -and
+            [double]$b.ok.last.value -gt [double]$b.fail.first.value) {
+            $out += New-Bucket ([string]$b.key) ([int]$b.fail.doc_count) $b.fail.first $b.ok.last
+        }
+    }
+    return $out
+}
+
 function Get-Buckets($rule) {
+    if ($rule.Kind -eq "silent")             { return @(Get-SilentServices $rule) }
+    if ($rule.Kind -eq "success_after_fail") { return @(Get-SuccessAfterFailures $rule) }
+
     $filters = @(@{ range = @{ '@timestamp' = @{ gte = "now-$($Minutes)m" } } })
     if ($rule.Action)  { $filters += @{ term = @{ AuditAction  = $rule.Action } } }
     if ($rule.Outcome) { $filters += @{ term = @{ AuditOutcome = $rule.Outcome } } }
@@ -69,10 +139,12 @@ function Get-Buckets($rule) {
 
 # Vrijeme (epoch ms) posljednjeg događaja koji je već prijavljen za isto pravilo i grupu (0 ako alarma nema).
 function Get-LastReportedEvent($rule, [string]$key) {
+    # R12 gleda 24 h unazad: posljednji heartbeat ugašenog servisa može biti stariji od prozora od $Minutes min.
+    $lookback = if ($rule.LookbackMinutes) { $rule.LookbackMinutes } else { $Minutes }
     $body = @{
         size  = 0
         query = @{ bool = @{ filter = @(
-            @{ range = @{ last_event = @{ gte = "now-$($Minutes)m" } } },
+            @{ range = @{ last_event = @{ gte = "now-$($lookback)m" } } },
             @{ term  = @{ rule_id = $rule.Id } },
             @{ term  = @{ group_value = $key } }
         ) } }
@@ -111,7 +183,7 @@ function Invoke-Detections {
 
     foreach ($rule in $rules) {
         try {
-            $buckets = Get-Buckets $rule
+            $buckets = @(Get-Buckets $rule)
         } catch {
             Write-Host "[$($rule.Id)] $($rule.Name) : GREŠKA pri upitu ($($_.Exception.Message))" -ForegroundColor Red
             continue
@@ -143,7 +215,8 @@ function Invoke-Detections {
                     $status = "  [već prijavljeno]"
                 }
             }
-            Write-Host ("        {0} = {1}  ->  {2} događaja u {3} min{4}" -f $rule.GroupBy, $key, $count, $Minutes, $status) -ForegroundColor $color
+            $what = if ($rule.CountLabel) { "{0} {1}" -f $count, $rule.CountLabel } else { "{0} događaja u {1} min" -f $count, $Minutes }
+            Write-Host ("        {0} = {1}  ->  {2}{3}" -f $rule.GroupBy, $key, $what, $status) -ForegroundColor $color
         }
     }
 
