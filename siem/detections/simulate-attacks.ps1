@@ -80,7 +80,7 @@ function Mass-Pdf {
 
 function Forbidden {
     if (-not $Email -or -not $Password -or -not $ForeignPlanId) { Skip "Forbidden" "-Email -Password -ForeignPlanId (plan drugog korisnika)"; return }
-    Write-Host "`n== Pristup tuđem planu $ForeignPlanId: 6 pokušaja (R6) =="
+    Write-Host "`n== Pristup tuđem planu ${ForeignPlanId}: 6 pokušaja (R6) =="
     $token = Get-Token $Email $Password; if (-not $token) { return }
     $h = @{ Authorization = "Bearer $token" }
     $paths = @("", "/destinations", "/activities", "/expenses", "/checklist", "/pdf")

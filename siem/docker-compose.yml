@@ -42,7 +42,8 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
     container_name: tp-es-setup
     restart: "no"
-    entrypoint: ["bash", "/setup/setup.sh"]
+    # tr uklanja Windows kraj reda (CRLF), da skripta radi i kada je git na Windowsu pretvori u CRLF
+    entrypoint: ["bash", "-c", "tr -d '\\r' < /setup/setup.sh | bash"]
     volumes:
       - ./setup:/setup:ro
     depends_on:

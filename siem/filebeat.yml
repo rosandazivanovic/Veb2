@@ -39,15 +39,11 @@ processors:
           if (!event.Get("level")) { event.Put("level", "Information"); }
         }
 
+# Šablon indeksa (tipovi polja, brisanje nakon 30 dana) pravi es-setup (setup/setup.sh), a ne Filebeat:
+# Filebeat 8 bi uz svoj šablon pokušao napraviti data stream "travelplanner-audit" koji ne odgovara
+# nazivima dnevnih indeksa, pa bi slanje događaja stalo.
 setup.ilm.enabled: false
-setup.template.enabled: true
-setup.template.name: "travelplanner-audit"
-setup.template.pattern: "travelplanner-audit-*"
-setup.template.overwrite: true
-# Brisanje indeksa nakon 30 dana (politiku pravi es-setup, vidi setup/setup.sh)
-setup.template.settings:
-  index.lifecycle.name: "travelplanner-30d"
-  index.number_of_replicas: 0
+setup.template.enabled: false
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]

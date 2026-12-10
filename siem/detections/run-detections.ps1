@@ -10,7 +10,9 @@
       .\run-detections.ps1 -NoStore             # samo ispis, bez upisa alarma
 
   Isti alarm se ne upisuje dvaput: novi zapis nastaje tek kada se za isto pravilo i istu grupu
-  (npr. isti email ili IP) broj događaja poveća u odnosu na zadnji upisani alarm.
+  (npr. isti email ili IP) pojavi događaj noviji od posljednjeg događaja u zadnjem upisanom alarmu.
+  (Poređenje po broju događaja nije dovoljno: kad stari događaji izađu iz prozora od N minuta,
+  novi napad može dati isti broj kao raniji alarm i ostati neprijavljen.)
   Polje delay_seconds je vrijeme od posljednjeg događaja do alarma (za mjerenje "vremena do alarma").
   Pravila su opisana u docs/detection-rules.md.
 #>
@@ -65,20 +67,20 @@ function Get-Buckets($rule) {
     return @($r.aggregations.g.buckets)
 }
 
-# Najveći broj događaja u već upisanim alarmima za isto pravilo i grupu (0 ako alarma nema).
-function Get-PreviousCount($rule, [string]$key) {
+# Vrijeme (epoch ms) posljednjeg događaja koji je već prijavljen za isto pravilo i grupu (0 ako alarma nema).
+function Get-LastReportedEvent($rule, [string]$key) {
     $body = @{
         size  = 0
         query = @{ bool = @{ filter = @(
-            @{ range = @{ '@timestamp' = @{ gte = "now-$($Minutes)m" } } },
+            @{ range = @{ last_event = @{ gte = "now-$($Minutes)m" } } },
             @{ term  = @{ rule_id = $rule.Id } },
             @{ term  = @{ group_value = $key } }
         ) } }
-        aggs  = @{ m = @{ max = @{ field = "event_count" } } }
+        aggs  = @{ m = @{ max = @{ field = "last_event" } } }
     }
     try {
         $r = Invoke-Es "Post" "$alertsIndex/_search?allow_no_indices=true&ignore_unavailable=true" $body
-        if ($r.aggregations.m.value) { return [int]$r.aggregations.m.value }
+        if ($r.aggregations.m.value) { return [double]$r.aggregations.m.value }
     } catch { }
     return 0
 }
@@ -134,7 +136,7 @@ function Invoke-Detections {
 
             $status = ""
             if (-not $NoStore) {
-                if ($count -gt (Get-PreviousCount $rule $key)) {
+                if ([double]$b.last.value -gt (Get-LastReportedEvent $rule $key)) {
                     try { Save-Alert $rule $key $count $b $delay; $new++; $status = "  [NOVI alarm, {0:N0} s od posljednjeg događaja]" -f $delay }
                     catch { $status = "  [alarm nije upisan: $($_.Exception.Message)]" }
                 } else {
