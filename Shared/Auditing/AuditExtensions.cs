@@ -12,9 +12,20 @@ namespace TravelPlanner.Auditing
 {
     public static class AuditExtensions
     {
-        public static IServiceCollection AddAuditing(this IServiceCollection services, IConfiguration configuration, string serviceName)
+        /// <param name="trustForwardedHeaders">
+        /// true za servise iza gateway-a; false za sam gateway, koji je ulazna tačka i ne smije vjerovati
+        /// X-Forwarded-For zaglavlju koje pošalje klijent.
+        /// </param>
+        public static IServiceCollection AddAuditing(this IServiceCollection services, IConfiguration configuration,
+            string serviceName, bool trustForwardedHeaders = true)
         {
             var directory = ResolveLogDirectory(configuration["Audit:LogDirectory"]);
+            var options = new AuditOptions
+            {
+                ServiceName = serviceName,
+                TrustForwardedHeaders = trustForwardedHeaders,
+                TrustedProxies = AuditOptions.ParseNetworks(configuration.GetSection("Audit:TrustedProxies").Get<string[]>()),
+            };
 
             var logger = new Serilog.LoggerConfiguration()
                 .MinimumLevel.Information()
@@ -42,6 +53,7 @@ namespace TravelPlanner.Auditing
 
             services.AddLogging(builder => builder.AddSerilog(logger, dispose: true));
             services.AddHttpContextAccessor();
+            services.AddSingleton(options);
             services.AddSingleton<IAuditLogger, AuditLogger>();
             services.AddTransient<CorrelationIdHandler>();
             services.ConfigureHttpClientDefaults(b => b.AddHttpMessageHandler<CorrelationIdHandler>());
@@ -103,8 +115,15 @@ namespace TravelPlanner.Auditing
                 context.Audit().Log(
                     status == 401 ? AuditActions.AccessUnauthorized : AuditActions.AccessForbidden,
                     AuditOutcome.Denied,
-                    detail: $"http_{status}");
+                    detail: status == 401 ? UnauthorizedReason(context) : "http_403");
             }
+        }
+
+        // Razlikuje istekao token od krivotvorenog (loš potpis) i od zahtjeva bez ikakvog tokena.
+        private static string UnauthorizedReason(HttpContext context)
+        {
+            if (context.Items[AuditLogger.AuthErrorKey] is string reason) return reason;
+            return string.IsNullOrEmpty(context.Request.Headers.Authorization.ToString()) ? "no_token" : "http_401";
         }
     }
 }

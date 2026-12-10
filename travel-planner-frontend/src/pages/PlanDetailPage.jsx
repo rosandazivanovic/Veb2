@@ -10,6 +10,7 @@ import SharePlanModal from '../components/plan/SharePlanModal';
 import EditPlanModal from '../components/plan/EditPlanModal';
 import { formatDate } from '../utils/formatDate';
 import api from '../services/api';
+import { getCorrelationId } from '../utils/apiError';
 
 
 export default function PlanDetailPage() {
@@ -51,7 +52,20 @@ export default function PlanDetailPage() {
             document.body.removeChild(a);
             window.URL.revokeObjectURL(objectUrl);
         } catch (err) {
-            alert(`Greška pri generisanju PDF-a: ${err.message}`);
+            // Odgovor na grešku je Blob (responseType: 'blob'), pa se poruka servera mora pročitati iz njega.
+            let message = 'Greška pri generisanju PDF-a.';
+            const data = err?.response?.data;
+            if (data instanceof Blob) {
+                try {
+                    const parsed = JSON.parse(await data.text());
+                    if (parsed?.message) message = parsed.message;
+                } catch {
+                    // odgovor nije JSON, ostaje opšta poruka
+                }
+            }
+            const id = getCorrelationId(err);
+            if (id && err?.response?.status >= 500) message += ` (kod greške: ${id})`;
+            alert(message);
         }
     };
 

@@ -92,6 +92,9 @@ namespace TravelService.Filters
 
                 if (shared == null)
                 {
+                    // Neispravan token dijeljenog linka: isti događaj kao na /api/shared-plans, da ga broji pravilo R4.
+                    context.HttpContext.Audit().Log(AuditActions.ShareAccess, AuditOutcome.Failure,
+                        $"token:{AuditLogger.Fingerprint(sharedToken)}", $"invalid_or_expired;planId:{planId}");
                     context.Result = new Microsoft.AspNetCore.Mvc.UnauthorizedObjectResult(
                         new { message = "Token nije validan ili je istekao." });
                     return;

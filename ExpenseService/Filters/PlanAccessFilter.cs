@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Net.Http.Json;
+using TravelPlanner.Auditing;
 
 namespace ExpenseService.Filters
 {
@@ -27,6 +28,21 @@ namespace ExpenseService.Filters
 
             var authHeader = context.HttpContext.Request.Headers["Authorization"].ToString();
             var sharedToken = context.HttpContext.Request.Headers["X-Shared-Token"].ToString();
+            var isAuthenticated = context.HttpContext.User?.Identity?.IsAuthenticated == true;
+
+            // Poslat je JWT, ali nije prošao provjeru (istekao, krivotvoren): 401, da ga uhvati pravilo R7.
+            // Ranije je ovakav zahtjev dobijao 403 bez korisnika, pa ga nijedno pravilo nije brojalo.
+            if (!string.IsNullOrEmpty(authHeader) && !isAuthenticated)
+            {
+                context.Result = new UnauthorizedObjectResult(new { message = "Niste autorizovani." });
+                return;
+            }
+
+            if (!isAuthenticated && string.IsNullOrEmpty(sharedToken))
+            {
+                context.Result = new UnauthorizedObjectResult(new { message = "Niste autorizovani." });
+                return;
+            }
 
             var request = new HttpRequestMessage(HttpMethod.Get, $"api/travel-plans/{planId}/access-check");
 
@@ -56,6 +72,15 @@ namespace ExpenseService.Filters
             }
 
             var result = await response.Content.ReadFromJsonAsync<AccessCheckResult>();
+            if ((result == null || !result.HasAccess) && !isAuthenticated)
+            {
+                // Pristup samo sa tokenom dijeljenog linka, a token ne važi: isti događaj kao na /api/shared-plans (pravilo R4).
+                context.HttpContext.Audit().Log(AuditActions.ShareAccess, AuditOutcome.Failure,
+                    $"token:{AuditLogger.Fingerprint(sharedToken)}", $"invalid_or_expired;planId:{planId}");
+                context.Result = new UnauthorizedObjectResult(new { message = "Token nije validan ili je istekao." });
+                return;
+            }
+
             if (result == null || !result.HasAccess)
             {
                 context.Result = new ObjectResult(

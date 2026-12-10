@@ -42,7 +42,12 @@ namespace TravelService.Controllers
         public async Task<IActionResult> GetById(int id)
         {
             var plan = await _service.GetById(id, GetUserId(), GetUserRole());
-            if (plan == null) return NotFound();
+            if (plan == null)
+            {
+                // Tuđi ili nepostojeći plan: bilježi se da bi pravilo R6 vidjelo isprobavanje tuđih ID-jeva (IDOR).
+                HttpContext.Audit().Log(AuditActions.PlanRead, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
+                return NotFound();
+            }
             return Ok(plan);
         }
 
@@ -75,7 +80,11 @@ namespace TravelService.Controllers
                 return BadRequest(new { message = "Budžet ne može biti negativan." });
 
             var plan = await _service.Update(id, dto, GetUserId(), GetUserRole());
-            if (plan == null) return NotFound();
+            if (plan == null)
+            {
+                HttpContext.Audit().Log(AuditActions.PlanUpdate, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
+                return NotFound();
+            }
             return Ok(plan);
         }
 
