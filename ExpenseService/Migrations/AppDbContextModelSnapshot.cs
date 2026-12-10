@@ -55,6 +55,8 @@ namespace ExpenseService.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TravelPlanId");
+
                     b.ToTable("Expenses");
                 });
 #pragma warning restore 612, 618

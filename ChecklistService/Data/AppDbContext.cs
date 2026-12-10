@@ -17,7 +17,11 @@ namespace ChecklistService.Data
                 .IsRequired()
                 .HasMaxLength(200);
 
+            // Svi upiti (lista, brisanje pri brisanju plana) idu po planu.
+            modelBuilder.Entity<ChecklistItem>()
+                .HasIndex(c => c.TravelPlanId);
+
             base.OnModelCreating(modelBuilder);
         }
     }
-}
+}

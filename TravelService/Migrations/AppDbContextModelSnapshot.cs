@@ -17,7 +17,7 @@ namespace TravelService.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "8.0.22")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -66,31 +66,6 @@ namespace TravelService.Migrations
                     b.ToTable("Activities");
                 });
 
-            modelBuilder.Entity("TravelService.Models.ChecklistItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsCompleted")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("TravelPlanId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TravelPlanId");
-
-                    b.ToTable("ChecklistItems");
-                });
-
             modelBuilder.Entity("TravelService.Models.Destination", b =>
                 {
                     b.Property<int>("Id")
@@ -131,43 +106,6 @@ namespace TravelService.Migrations
                     b.ToTable("Destinations");
                 });
 
-            modelBuilder.Entity("TravelService.Models.Expense", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("Date")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("TravelPlanId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TravelPlanId");
-
-                    b.ToTable("Expenses");
-                });
-
             modelBuilder.Entity("TravelService.Models.SharedPlan", b =>
                 {
                     b.Property<int>("Id")
@@ -188,12 +126,16 @@ namespace TravelService.Migrations
 
                     b.Property<string>("Token")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<int>("TravelPlanId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
 
                     b.HasIndex("TravelPlanId");
 
@@ -238,6 +180,8 @@ namespace TravelService.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("TravelPlans");
                 });
 
@@ -252,32 +196,10 @@ namespace TravelService.Migrations
                     b.Navigation("TravelPlan");
                 });
 
-            modelBuilder.Entity("TravelService.Models.ChecklistItem", b =>
-                {
-                    b.HasOne("TravelService.Models.TravelPlan", "TravelPlan")
-                        .WithMany("ChecklistItems")
-                        .HasForeignKey("TravelPlanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("TravelPlan");
-                });
-
             modelBuilder.Entity("TravelService.Models.Destination", b =>
                 {
                     b.HasOne("TravelService.Models.TravelPlan", "TravelPlan")
                         .WithMany("Destinations")
-                        .HasForeignKey("TravelPlanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("TravelPlan");
-                });
-
-            modelBuilder.Entity("TravelService.Models.Expense", b =>
-                {
-                    b.HasOne("TravelService.Models.TravelPlan", "TravelPlan")
-                        .WithMany("Expenses")
                         .HasForeignKey("TravelPlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -300,11 +222,7 @@ namespace TravelService.Migrations
                 {
                     b.Navigation("Activities");
 
-                    b.Navigation("ChecklistItems");
-
                     b.Navigation("Destinations");
-
-                    b.Navigation("Expenses");
 
                     b.Navigation("SharedPlans");
                 });

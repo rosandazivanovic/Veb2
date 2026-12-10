@@ -40,9 +40,19 @@ namespace TravelService.Data
                 .Property(a => a.EstimatedCost)
                 .HasPrecision(18, 2);
 
+            // Lista planova se uvijek filtrira po vlasniku.
+            modelBuilder.Entity<TravelPlan>()
+                .HasIndex(p => p.UserId);
+
+            // Token (GUID, 36 znakova) se traži pri svakom otvaranju dijeljenog linka; mora biti jedinstven.
             modelBuilder.Entity<SharedPlan>()
                 .Property(s => s.Token)
-                .IsRequired();
+                .IsRequired()
+                .HasMaxLength(64);
+
+            modelBuilder.Entity<SharedPlan>()
+                .HasIndex(s => s.Token)
+                .IsUnique();
 
             modelBuilder.Entity<SharedPlan>()
                 .Property(s => s.AccessType)
@@ -51,4 +61,4 @@ namespace TravelService.Data
             base.OnModelCreating(modelBuilder);
         }
     }
-}
+}

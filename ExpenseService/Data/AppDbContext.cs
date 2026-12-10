@@ -25,7 +25,11 @@ namespace ExpenseService.Data
                 .Property(e => e.Category)
                 .IsRequired();
 
+            // Svi upiti (lista, ukupno, brisanje pri brisanju plana) idu po planu.
+            modelBuilder.Entity<Expense>()
+                .HasIndex(e => e.TravelPlanId);
+
             base.OnModelCreating(modelBuilder);
         }
     }
-}
+}

@@ -42,6 +42,8 @@ namespace ChecklistService.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TravelPlanId");
+
                     b.ToTable("ChecklistItems");
                 });
 #pragma warning restore 612, 618
