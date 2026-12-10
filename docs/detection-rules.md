@@ -13,7 +13,7 @@ Napadi za provjeru: `siem/detections/simulate-attacks.ps1` (vidi komentar na vrh
 | R3 | Zaključan nalog | ≥ 1 `auth.lockout` za isti `Subject` | Srednja | T1110 |
 | R4 | Pogađanje share tokena | ≥ 5 `share.access` sa `failure` sa iste `ClientIp` | Visoka | T1110 |
 | R5 | Masovni izvoz PDF-a | ≥ 5 `plan.export_pdf` sa `success` za istog `UserId` | Srednja | TA0010 Exfiltration |
-| R6 | Ponovljeno odbijanje pristupa | ≥ 5 događaja sa ishodom `denied` (bilo koja akcija: 403, tuđi plan, tuđi PDF...) za istog `UserId` | Srednja | TA0007 Discovery |
+| R6 | Ponovljeno odbijanje pristupa | ≥ 5 događaja sa ishodom `denied` (bilo koja akcija: 403, tuđi plan, tuđi PDF, izmjena stavke koja ne pripada planu...) za istog `UserId` | Srednja | TA0007 Discovery |
 | R7 | Zahtjevi bez važeće prijave | ≥ 5 `access.unauthorized` sa iste `ClientIp` | Srednja | T1078 |
 | R8 | Pogrešna interna tajna | ≥ 1 `internal.secret_failure` | Visoka | T1190 |
 | R9 | Promjena uloge | ≥ 1 `user.role_change` sa `success` | Visoka | T1098 |

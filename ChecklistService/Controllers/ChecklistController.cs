@@ -34,6 +34,7 @@ namespace ChecklistService.Controllers
                 return BadRequest(ModelState);
 
             var item = await _service.Create(planId, dto);
+            HttpContext.AuditPlanItem(AuditActions.ChecklistCreate, planId, item.Id);
             return CreatedAtAction(nameof(GetAll), new { planId }, item);
         }
 
@@ -42,7 +43,12 @@ namespace ChecklistService.Controllers
         public async Task<IActionResult> Toggle(int planId, int id)
         {
             var item = await _service.Toggle(planId, id);
-            if (item == null) return NotFound();
+            if (item == null)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ChecklistUpdate, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ChecklistUpdate, planId, id, AuditOutcome.Success, $"toggle;completed:{item.IsCompleted.ToString().ToLowerInvariant()}");
             return Ok(item);
         }
 
@@ -51,7 +57,12 @@ namespace ChecklistService.Controllers
         public async Task<IActionResult> Delete(int planId, int id)
         {
             var result = await _service.Delete(planId, id);
-            if (!result) return NotFound();
+            if (!result)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ChecklistDelete, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ChecklistDelete, planId, id);
             return NoContent();
         }
 

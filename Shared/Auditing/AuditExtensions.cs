@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -97,6 +98,26 @@ namespace TravelPlanner.Auditing
 
         public static IAuditLogger Audit(this HttpContext context)
             => context.RequestServices.GetRequiredService<IAuditLogger>();
+
+        /// <summary>
+        /// Kojim pravom je zahtjev prošao provjeru pristupa planu: "via=admin" (admin nalog), "via=owner"
+        /// (prijavljeni vlasnik) ili "via=share_link" (token dijeljenog linka, bez prijave). Ide u polje Detail.
+        /// </summary>
+        public static string AccessVia(this HttpContext context)
+        {
+            if (context.User?.Identity?.IsAuthenticated == true)
+                return context.User.FindFirst(ClaimTypes.Role)?.Value == "admin" ? "via=admin" : "via=owner";
+            return "via=share_link";
+        }
+
+        /// <summary>Bilježi izmjenu stavke plana: Subject = planId, Detail = ID stavke i pravo pristupa.</summary>
+        public static void AuditPlanItem(this HttpContext context, string action, int planId, int? itemId,
+            string outcome = AuditOutcome.Success, string? reason = null)
+        {
+            var detail = (itemId.HasValue ? $"itemId:{itemId};" : "") + context.AccessVia()
+                         + (reason != null ? ";" + reason : "");
+            context.Audit().Log(action, outcome, $"planId:{planId}", detail);
+        }
     }
 
     public sealed class AccessDeniedAuditMiddleware

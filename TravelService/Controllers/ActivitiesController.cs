@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Auditing;
 using TravelService.DTOs;
 using TravelService.Filters;
 using TravelService.Services;
@@ -40,6 +41,7 @@ namespace TravelService.Controllers
                 return BadRequest(new { message = dateError });
 
             var activity = await _service.Create(planId, dto);
+            HttpContext.AuditPlanItem(AuditActions.ActivityCreate, planId, activity.Id);
             return CreatedAtAction(nameof(GetAll), new { planId }, activity);
         }
 
@@ -57,7 +59,12 @@ namespace TravelService.Controllers
                 return BadRequest(new { message = dateError });
 
             var activity = await _service.Update(planId, id, dto);
-            if (activity == null) return NotFound();
+            if (activity == null)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ActivityUpdate, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ActivityUpdate, planId, id);
             return Ok(activity);
         }
 
@@ -65,7 +72,12 @@ namespace TravelService.Controllers
         public async Task<IActionResult> Delete(int planId, int id)
         {
             var result = await _service.Delete(planId, id);
-            if (!result) return NotFound();
+            if (!result)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ActivityDelete, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ActivityDelete, planId, id);
             return NoContent();
         }
     }
