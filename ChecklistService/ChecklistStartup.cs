@@ -53,6 +53,15 @@ namespace ChecklistService
                             Encoding.UTF8.GetBytes((_configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key nije podešen u appsettings.json.")))),
                         ClockSkew = TimeSpan.Zero
                     };
+                    // Razlog odbijanja tokena (istekao, loš potpis...) ide u audit događaj access.unauthorized.
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnAuthenticationFailed = ctx =>
+                        {
+                            ctx.HttpContext.Items[AuditLogger.AuthErrorKey] = AuditLogger.DescribeAuthError(ctx.Exception);
+                            return Task.CompletedTask;
+                        }
+                    };
                 });
 
             services.AddAuthorization();

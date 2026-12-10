@@ -84,6 +84,8 @@ Prvi admin se kreira pri startu `UserService`-a, i to samo ako u bazi nema nijed
 
 Servisi se međusobno pozivaju preko Service Fabric reverse proxy-ja (port `19081`). Adrese u sekciji `Services` (`ExpenseServiceUrl`, `ChecklistServiceUrl`, `TravelServiceUrl`) **moraju završavati sa `/`**, dok `TravelServiceUrl` u `UserService`-u (na vrhu fajla, ne u `Services`) **ne smije**. `ApiGateway` rute prema servisima definiše sekcija `ReverseProxy`; gotov primjer je u `ApiGateway/appsettings.example.json`.
 
+Audit log (`Audit:LogDirectory`, zadano `C:\TravelPlannerLogs`): servisi zaglavljima `X-Forwarded-For` i `X-Correlation-Id` vjeruju samo kada zahtjev stiže sa loopback adrese (lokalni klaster). Na klasteru sa više čvorova adrese čvorova treba dodati u `Audit:TrustedProxies` svakog servisa, npr. `"TrustedProxies": [ "10.0.0.0/16" ]`. Gateway ovim zaglavljima ne vjeruje nikad.
+
 ### Migracije
 
 Pokrenuti pojedinačno za svaki servis:
@@ -117,8 +119,11 @@ npm install
 Kreirati `.env` u root folderu frontenda (može se kopirati iz `.env.example`):
 
 ```
-VITE_API_URL=http://localhost:19081/TravelPlannerApp/ApiGateway/api
+VITE_API_URL=http://localhost:5000/api
 ```
+
+Frontend se obraća direktno API Gateway-u (port 5000), a ne preko Service Fabric reverse proxy-ja (19081).
+Tako gateway vidi stvarnu IP adresu klijenta, pa su audit log i pravila po IP adresi tačni.
 
 Pokretanje:
 

@@ -1,0 +1,2 @@
+# Skripte za Linux kontejnere moraju imati LF kraj reda i na Windowsu
+*.sh text eol=lf

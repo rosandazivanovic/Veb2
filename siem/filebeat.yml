@@ -43,6 +43,11 @@ setup.ilm.enabled: false
 setup.template.enabled: true
 setup.template.name: "travelplanner-audit"
 setup.template.pattern: "travelplanner-audit-*"
+setup.template.overwrite: true
+# Brisanje indeksa nakon 30 dana (politiku pravi es-setup, vidi setup/setup.sh)
+setup.template.settings:
+  index.lifecycle.name: "travelplanner-30d"
+  index.number_of_replicas: 0
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]

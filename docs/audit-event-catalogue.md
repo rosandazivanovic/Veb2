@@ -14,11 +14,11 @@ Jedan red u fajlu je jedan događaj, spreman za slanje u SIEM.
 | `AuditOutcome` | `success`, `failure` ili `denied` |
 | `UserId`, `UserRole` | Prijavljeni korisnik (prazno ako zahtjev nije autentifikovan) |
 | `Subject` | Na šta se događaj odnosi (email pri prijavi, `planId:5`, `userId:3`, otisak tokena) |
-| `ClientIp` | IP adresa klijenta (prvi unos iz `X-Forwarded-For`, inače direktni pozivalac) |
-| `ForwardedFor` | Sirova vrijednost `X-Forwarded-For` (može biti lažirana ako se zaobiđe gateway) |
+| `ClientIp` | IP adresa klijenta: prvi unos iz `X-Forwarded-For` **samo ako je zahtjev stigao od našeg proxy-ja** (loopback ili `Audit:TrustedProxies`), inače adresa direktnog pozivaoca. Gateway zaglavlju nikad ne vjeruje. |
+| `ForwardedFor` | Sirova vrijednost `X-Forwarded-For` (čuva se radi istrage, i kada joj se ne vjeruje) |
 | `CorrelationId` | Isti ID kroz sve servise za jedan korisnikov zahtjev |
 | `Method`, `Path` | HTTP metoda i putanja |
-| `Detail` | Kratak razlog (npr. `invalid_credentials`), nikad lozinka ni cijeli token |
+| `Detail` | Kratak razlog (npr. `invalid_credentials`, `token_expired`), nikad lozinka ni cijeli token |
 | `UserAgent` | Preglednik/klijent |
 
 Tokeni dijeljenih linkova se nikad ne upisuju, samo kratki SHA-256 otisak (`token:ab12cd34`),
@@ -31,30 +31,35 @@ da se isti token može prepoznati u više događaja.
 | `auth.login` | user | success, failure | Brute force, pogađanje lozinki (credential stuffing) |
 | `auth.lockout` | user | denied, failure | Zaključan nalog nakon 5 neuspjelih prijava u 15 min (zaštita od brute force-a); `failure` = trenutak zaključavanja, `denied` = pokušaj prijave dok je nalog zaključan |
 | `auth.register` | user | success, failure (`email_exists`) | Masovna registracija, provjera postojanja naloga |
-| `access.unauthorized` | svi | denied | Nevažeći ili istekao token, pristup bez prijave (HTTP 401) |
+| `access.unauthorized` | svi | denied | Pristup bez prijave ili sa nevažećim tokenom (HTTP 401). `Detail`: `no_token`, `token_expired`, `token_bad_signature`, `token_malformed`, `token_bad_issuer`, `token_bad_audience`, `token_invalid` |
 | `access.forbidden` | svi | denied | Pristup tuđim resursima, nedovoljna prava (HTTP 403) |
 | `user.role_change` | user | success, failure, denied | Eskalacija privilegija, zloupotreba admin naloga |
 | `user.delete` | user | success, failure, denied | Zloupotreba admin naloga, uništavanje podataka |
+| `plan.read` | travel | denied | Čitanje tuđeg ili nepostojećeg plana (isprobavanje ID-jeva, IDOR) |
+| `plan.update` | travel | denied | Izmjena tuđeg ili nepostojećeg plana |
 | `plan.delete` | travel | success, failure, denied | Brisanje tuđih planova, uništavanje podataka |
 | `plan.delete_all_for_user` | travel | success | Masovno brisanje (interni poziv pri brisanju korisnika) |
 | `plan.cleanup` | expense, checklist | success | Potvrda da su podaci obrisani pri brisanju plana (isti `CorrelationId` kao `plan.delete`) |
 | `plan.export_pdf` | travel | success, failure, denied | Izvlačenje podataka (data exfiltration) |
 | `share.create` | travel | success, denied | Neovlašteno dijeljenje tuđeg plana |
-| `share.access` | travel | success, failure | Pogađanje tokena dijeljenih linkova |
+| `share.access` | travel, expense, checklist | success, failure | Pogađanje tokena dijeljenih linkova (i preko `X-Shared-Token` na destinacije, aktivnosti, troškove i listu) |
 | `share.write` | travel | success | Izmjene podataka preko dijeljenog linka sa pravom izmjene |
-| `internal.secret_failure` | travel, expense, checklist | denied | Zaobilaženje gateway-a, pogrešna interna tajna |
+| `internal.secret_failure` | travel, expense, checklist | denied | Direktan poziv servisa mimo gateway-a sa pogrešnom internom tajnom |
+| `gateway.blocked_internal` | gateway | denied | Pokušaj pozivanja internog endpointa kroz gateway (`access-check`, `internal/by-user`, `expenses/total`, brisanje svih troškova/stavki plana); gateway vraća 404 |
+| `gateway.upstream_error` | gateway | failure | Servis iza gateway-a vratio 5xx (nedostupan, timeout 504) |
 
 ## Planirani događaji (sljedeće faze)
 
-- Razlog odbijanja JWT tokena (istekao, loš potpis) iz `JwtBearerEvents`.
 - Admin pregleda ili izvozi tuđi plan.
 - Ograničenje broja zahtjeva (rate limiting) na gateway-u.
-- Pristupni log gateway-a (svaki zahtjev: putanja, status, trajanje).
+- Potpuni pristupni log gateway-a (svaki zahtjev: putanja, status, trajanje); sada se bilježe samo 5xx i blokirani interni pozivi.
 
 ## Correlation ID
 
 Gateway svakom zahtjevu dodjeljuje novi `X-Correlation-Id` (ne vjeruje vrijednosti koju pošalje klijent).
-Servisi ga prihvataju i prosljeđuju u pozivima prema drugim servisima, a vraća se i u odgovoru.
+Servisi ga prihvataju samo od našeg proxy-ja (direktan poziv mimo gateway-a dobija novi ID) i prosljeđuju ga
+u pozivima prema drugim servisima, a vraća se i u odgovoru. Frontend ga prikazuje uz greške servera
+("kod greške"), pa se prijavljena greška pronalazi u Kibani pretragom `CorrelationId : "<kod>"`.
 Zato se jedan korisnikov zahtjev može pratiti kroz sve servise pretragom po `CorrelationId`.
 
 ## Kako provjeriti da radi

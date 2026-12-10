@@ -3,7 +3,8 @@
 # Kibana: http://localhost:5601         Elasticsearch: http://localhost:9200
 #
 # Napomena: bezbjednost Elastica je ovdje namjerno isključena (xpack.security.enabled=false)
-# jer radi samo na lokalnom računaru. U produkciji bi bila uključena (TLS, lozinke, uloge).
+# jer radi samo na lokalnom računaru. Zato su portovi vezani samo za 127.0.0.1: Elasticsearch i
+# Kibana nisu dostupni drugim računarima u mreži. U produkciji bi bila uključena (TLS, lozinke, uloge).
 
 services:
   elasticsearch:
@@ -15,7 +16,7 @@ services:
       - ES_JAVA_OPTS=-Xms1g -Xmx1g
     mem_limit: 2g
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - es-data:/usr/share/elasticsearch/data
     healthcheck:
@@ -31,7 +32,19 @@ services:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
     mem_limit: 1g
     ports:
-      - "5601:5601"
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # Jednokratno: ILM politika (brisanje nakon 30 dana) i šablon za indeks alarma. Vidi setup/setup.sh.
+  es-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: tp-es-setup
+    restart: "no"
+    entrypoint: ["bash", "/setup/setup.sh"]
+    volumes:
+      - ./setup:/setup:ro
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -48,8 +61,8 @@ services:
       - C:/TravelPlannerLogs:/logs:ro
       - filebeat-data:/usr/share/filebeat/data
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      es-setup:
+        condition: service_completed_successfully
 
 volumes:
   es-data:

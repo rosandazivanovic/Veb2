@@ -16,7 +16,7 @@ namespace ApiGateway
 
         public void ConfigureServices(IServiceCollection services)
         {
-            services.AddAuditing(_configuration, "gateway");
+            services.AddAuditing(_configuration, "gateway", trustForwardedHeaders: false);
 
             var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                                   ?? Array.Empty<string>();
@@ -25,7 +25,9 @@ namespace ApiGateway
             {
                 options.AddPolicy("AllowFrontend", policy =>
                     policy.WithOrigins(allowedOrigins)
-                          .AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+                          .AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+                          // Frontend čita ID zahtjeva i prikazuje ga uz grešku, da ga korisnik može prijaviti.
+                          .WithExposedHeaders(CorrelationHeader.Name));
             });
 
             services.AddReverseProxy().LoadFromConfig(_configuration.GetSection("ReverseProxy"));
@@ -35,6 +37,7 @@ namespace ApiGateway
         {
             app.UseCorrelationId(trustIncoming: false);
             app.UseCors("AllowFrontend");
+            app.UseGatewaySecurity();
             app.UseRouting();
             app.UseEndpoints(endpoints => endpoints.MapReverseProxy());
         }

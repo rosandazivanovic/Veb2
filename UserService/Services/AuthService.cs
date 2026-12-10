@@ -17,6 +17,10 @@ namespace UserService.Services
         private readonly UserDbContext _context;
         private readonly IConfiguration _config;
 
+        // Heš sa kojim se poredi lozinka kada email ne postoji, da odgovor traje isto kao za postojeći nalog.
+        // Bez toga bi se po vremenu odgovora moglo zaključiti koji email ima nalog.
+        private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString());
+
         public AuthService(UserDbContext context, IConfiguration config)
         {
             _context = context;
@@ -51,7 +55,12 @@ namespace UserService.Services
         public async Task<AuthResponseDto?> Login(LoginDto dto)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
-            if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+            if (user == null)
+            {
+                BCrypt.Net.BCrypt.Verify(dto.Password, DummyPasswordHash);
+                return null;
+            }
+            if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
                 return null;
 
             return new AuthResponseDto

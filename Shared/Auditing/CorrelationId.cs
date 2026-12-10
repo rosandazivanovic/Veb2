@@ -19,17 +19,20 @@ namespace TravelPlanner.Auditing
         public const string ItemKey = "CorrelationId";
         private readonly RequestDelegate _next;
         private readonly bool _trustIncoming;
+        private readonly AuditOptions _options;
 
-        public CorrelationIdMiddleware(RequestDelegate next, bool trustIncoming)
+        public CorrelationIdMiddleware(RequestDelegate next, bool trustIncoming, AuditOptions options)
         {
             _next = next;
             _trustIncoming = trustIncoming;
+            _options = options;
         }
 
         public Task InvokeAsync(HttpContext context)
         {
             string? id = null;
-            if (_trustIncoming)
+            // Dolazni ID se prihvata samo od našeg proxy-ja; direktan poziv mimo gateway-a dobija novi ID.
+            if (_trustIncoming && _options.IsTrustedProxy(context.Connection.RemoteIpAddress))
             {
                 var incoming = context.Request.Headers[CorrelationHeader.Name].ToString();
                 if (IsValid(incoming)) id = incoming;
