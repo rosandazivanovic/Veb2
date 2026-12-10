@@ -10,6 +10,7 @@ export default function SharePlanModal({ planId, onClose }) {
     const [loading, setLoading] = useState(false);
     const [copied, setCopied] = useState(false);
     const [form, setForm] = useState(createShareModel());
+    const [error, setError] = useState('');
 
     const shareUrl = shareData
         ? `${window.location.origin}/shared/${shareData.token}`
@@ -17,12 +18,13 @@ export default function SharePlanModal({ planId, onClose }) {
 
     const handleGenerate = async () => {
         setLoading(true);
+        setError('');
         try {
             const days = Math.min(30, Math.max(1, Math.trunc(Number(form.expiresInDays)) || 7));
             const res = await sharedPlanService.create(planId, { ...form, expiresInDays: days });
             setShareData(res.data);
         } catch (err) {
-            alert(getErrorMessage(err, 'Greška pri generisanju linka'));
+            setError(getErrorMessage(err, 'Greška pri generisanju linka'));
         } finally {
             setLoading(false);
         }
@@ -49,7 +51,7 @@ export default function SharePlanModal({ planId, onClose }) {
                 setTimeout(() => setCopied(false), 2000);
             }
         } catch {
-            alert('Kopirajte link ručno: ' + shareUrl);
+            setError('Kopiranje nije uspjelo. Označite link iznad i kopirajte ga ručno (Ctrl+C).');
         }
     };
 
@@ -124,6 +126,7 @@ export default function SharePlanModal({ planId, onClose }) {
                             />
                         </div>
 
+                        {error && <div className="error-message" style={{ marginTop: '0.75rem', marginBottom: 0 }}>{error}</div>}
                         <div style={{
                             display: 'flex', justifyContent: 'flex-end', gap: '0.75rem',
                             marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--line)'
@@ -181,6 +184,7 @@ export default function SharePlanModal({ planId, onClose }) {
                             </button>
                         </div>
 
+                        {error && <div className="error-message" style={{ marginBottom: '0.75rem' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.75rem', borderTop: '1px solid var(--line)' }}>
                             <button onClick={onClose} className="btn-secondary">Zatvori</button>
                         </div>
@@ -189,4 +193,4 @@ export default function SharePlanModal({ planId, onClose }) {
             </div>
         </div>
     );
-}
+}

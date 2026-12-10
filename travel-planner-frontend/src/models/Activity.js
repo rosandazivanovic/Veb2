@@ -6,6 +6,4 @@ export const createActivityModel = (data = {}) => ({
     description: data.description || '',
     estimatedCost: data.estimatedCost || 0,
     status: data.status || 'planned',
-    latitude: data.latitude || null,
-    longitude: data.longitude || null,
-});
+});

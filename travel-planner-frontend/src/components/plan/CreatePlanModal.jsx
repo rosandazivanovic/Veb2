@@ -7,6 +7,7 @@ export default function CreatePlanModal({ onClose, onCreate }) {
     const [formData, setFormData] = useState({ ...createTravelPlanModel(), budget: '' });
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -34,6 +35,7 @@ export default function CreatePlanModal({ onClose, onCreate }) {
         }
 
         setLoading(true);
+        setSubmitError('');
         try {
             const res = await travelPlanService.create({
                 ...formData,
@@ -41,7 +43,7 @@ export default function CreatePlanModal({ onClose, onCreate }) {
             });
             onCreate(res.data);
         } catch (err) {
-            alert(getErrorMessage(err, 'Greška pri kreiranju plana'));
+            setSubmitError(getErrorMessage(err, 'Greška pri kreiranju plana'));
         } finally {
             setLoading(false);
         }
@@ -85,6 +87,7 @@ export default function CreatePlanModal({ onClose, onCreate }) {
                         <label>Napomene</label>
                         <textarea name="notes" value={formData.notes} onChange={handleChange} placeholder="Dodatne napomene..." />
                     </div>
+                    {submitError && <div className="error-message" style={{ marginTop: '1rem', marginBottom: 0 }}>{submitError}</div>}
                     <div className="modal-footer">
                         <button type="button" onClick={onClose} className="btn-secondary">Otkaži</button>
                         <button type="submit" disabled={loading} className="btn-primary">
@@ -95,4 +98,4 @@ export default function CreatePlanModal({ onClose, onCreate }) {
             </div>
         </div>
     );
-}
+}

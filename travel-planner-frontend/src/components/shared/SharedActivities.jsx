@@ -3,6 +3,9 @@ import { getErrorMessage } from '../../utils/apiError';
 import { STATUS } from '../../constants/activityStatuses';
 import { formatDate } from '../../utils/formatDate';
 import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
+import Toast from './Toast';
+import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export default function SharedActivities({ plan, planId, activities, setActivities, canEdit, sharedApi }) {
     const [showForm, setShowForm] = useState(false);
@@ -11,45 +14,54 @@ export default function SharedActivities({ plan, planId, activities, setActiviti
         name: '', date: '', time: '09:00:00', location: '',
         description: '', estimatedCost: '', status: 'planned'
     });
+    const [errors, setErrors] = useState({});
+    const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const resetForm = () => {
         setForm({ name: '', date: '', time: '09:00:00', location: '', description: '', estimatedCost: '', status: 'planned' });
         setEditItem(null);
+        setErrors({});
         setShowForm(false);
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.name || !form.date) {
-            alert('Naziv i datum su obavezni');
-            return;
+        const err = {};
+        if (!form.name.trim()) err.name = 'Naziv je obavezan';
+        else if (form.name.trim().length < 2) err.name = 'Naziv mora imati najmanje 2 znaka';
+        if (!form.date) err.date = 'Datum je obavezan';
+        else {
+            const rangeError = checkInPlanRange(plan, form.date);
+            if (rangeError) err.date = rangeError;
         }
-        const rangeError = checkInPlanRange(plan, form.date);
-        if (rangeError) {
-            alert(rangeError);
-            return;
-        }
+        if (!form.location.trim()) err.location = 'Lokacija je obavezna';
+        if (form.estimatedCost !== '' && Number(form.estimatedCost) < 0) err.estimatedCost = 'Trošak ne može biti negativan';
+        if (Object.keys(err).length) { setErrors(err); return; }
         try {
             const payload = { ...form, estimatedCost: Number(form.estimatedCost) || 0 };
             if (editItem) {
                 const res = await sharedApi.put(`/travel-plans/${planId}/activities/${editItem.id}`, payload);
                 setActivities(prev => prev.map(a => a.id === editItem.id ? res.data : a));
+                showToast('Aktivnost uspješno ažurirana');
             } else {
                 const res = await sharedApi.post(`/travel-plans/${planId}/activities`, payload);
                 setActivities(prev => [...prev, res.data]);
+                showToast('Aktivnost uspješno dodana');
             }
             resetForm();
         } catch (err) {
-            alert(getErrorMessage(err, 'Greška pri čuvanju aktivnosti'));
+            showToast(getErrorMessage(err, 'Greška pri čuvanju aktivnosti'), 'error');
         }
     };
     const handleDelete = async (id) => {
-        if (!window.confirm('Obrisati aktivnost?')) return;
+        if (!(await confirm('Obrisati aktivnost?'))) return;
         try {
             await sharedApi.delete(`/travel-plans/${planId}/activities/${id}`);
             setActivities(prev => prev.filter(a => a.id !== id));
-        } catch {
-            alert('Greška pri brisanju aktivnosti');
+            showToast('Aktivnost uspješno obrisana');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri brisanju aktivnosti'), 'error');
         }
     };
 
@@ -81,6 +93,7 @@ export default function SharedActivities({ plan, planId, activities, setActiviti
                                 onChange={e => setForm({ ...form, name: e.target.value })}
                                 placeholder="Npr. Posjet muzeju"
                             />
+                            {errors.name && <span className="error">{errors.name}</span>}
                         </div>
                         <div className="form-group">
                             <label>Status</label>
@@ -97,6 +110,7 @@ export default function SharedActivities({ plan, planId, activities, setActiviti
                             <label>Datum *</label>
                             <input type="date" value={form.date} min={getPlanRange(plan).min} max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, date: e.target.value })} />
+                            {errors.date && <span className="error">{errors.date}</span>}
                         </div>
                         <div className="form-group">
                             <label>Vrijeme</label>
@@ -106,15 +120,17 @@ export default function SharedActivities({ plan, planId, activities, setActiviti
                     </div>
                     <div className="form-row">
                         <div className="form-group">
-                            <label>Lokacija</label>
+                            <label>Lokacija *</label>
                             <input value={form.location}
                                 onChange={e => setForm({ ...form, location: e.target.value })}
                                 placeholder="Npr. Atina" />
+                            {errors.location && <span className="error">{errors.location}</span>}
                         </div>
                         <div className="form-group">
                             <label>Trošak (€)</label>
                             <input type="number" min="0" value={form.estimatedCost}
                                 onChange={e => setForm({ ...form, estimatedCost: e.target.value })} />
+                            {errors.estimatedCost && <span className="error">{errors.estimatedCost}</span>}
                         </div>
                     </div>
                     <div className="form-group">
@@ -189,6 +205,8 @@ export default function SharedActivities({ plan, planId, activities, setActiviti
                         })}
                 </div>
             )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+            {confirmDialog}
         </div>
     );
-}
+}

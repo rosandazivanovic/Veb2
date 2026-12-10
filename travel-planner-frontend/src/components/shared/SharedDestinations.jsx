@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { getErrorMessage } from '../../utils/apiError';
 import { formatDate } from '../../utils/formatDate';
 import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
+import Toast from './Toast';
+import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 
 
 export default function SharedDestinations({ plan, planId, destinations, setDestinations, canEdit, sharedApi }) {
@@ -10,53 +13,55 @@ export default function SharedDestinations({ plan, planId, destinations, setDest
     const [form, setForm] = useState({
         name: '', location: '', arrivalDate: '', departureDate: '', description: '', notes: ''
     });
+    const [errors, setErrors] = useState({});
+    const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const resetForm = () => {
         setForm({ name: '', location: '', arrivalDate: '', departureDate: '', description: '', notes: '' });
         setEditItem(null);
+        setErrors({});
         setShowForm(false);
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.name) {
-            alert('Naziv je obavezan');
-            return;
+        const err = {};
+        if (!form.name.trim()) err.name = 'Naziv je obavezan';
+        else if (form.name.trim().length < 2) err.name = 'Naziv mora imati najmanje 2 znaka';
+        if (!form.location.trim()) err.location = 'Lokacija je obavezna';
+        if (!form.arrivalDate) err.arrivalDate = 'Datum dolaska je obavezan';
+        if (!form.departureDate) err.departureDate = 'Datum odlaska je obavezan';
+        else if (form.arrivalDate && form.departureDate < form.arrivalDate) err.departureDate = 'Datum odlaska ne može biti prije dolaska';
+        if (!err.arrivalDate && !err.departureDate) {
+            const rangeError = checkInPlanRange(plan, form.arrivalDate, form.departureDate);
+            if (rangeError) err.arrivalDate = rangeError;
         }
-        if (!form.arrivalDate || !form.departureDate) {
-            alert('Datumi dolaska i odlaska su obavezni');
-            return;
-        }
-        if (form.departureDate < form.arrivalDate) {
-            alert('Datum odlaska ne može biti prije dolaska');
-            return;
-        }
-        const rangeError = checkInPlanRange(plan, form.arrivalDate, form.departureDate);
-        if (rangeError) {
-            alert(rangeError);
-            return;
-        }
+        if (Object.keys(err).length) { setErrors(err); return; }
         try {
             if (editItem) {
                 const res = await sharedApi.put(`/travel-plans/${planId}/destinations/${editItem.id}`, form);
                 setDestinations(prev => prev.map(d => d.id === editItem.id ? res.data : d));
+                showToast('Destinacija uspješno ažurirana');
             } else {
                 const res = await sharedApi.post(`/travel-plans/${planId}/destinations`, form);
                 setDestinations(prev => [...prev, res.data]);
+                showToast('Destinacija uspješno dodana');
             }
             resetForm();
         } catch (err) {
-            alert(getErrorMessage(err, 'Greška pri čuvanju destinacije'));
+            showToast(getErrorMessage(err, 'Greška pri čuvanju destinacije'), 'error');
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Obrisati destinaciju?')) return;
+        if (!(await confirm('Obrisati destinaciju?'))) return;
         try {
             await sharedApi.delete(`/travel-plans/${planId}/destinations/${id}`);
             setDestinations(prev => prev.filter(d => d.id !== id));
-        } catch {
-            alert('Greška pri brisanju destinacije');
+            showToast('Destinacija uspješno obrisana');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri brisanju destinacije'), 'error');
         }
     };
 
@@ -88,14 +93,16 @@ export default function SharedDestinations({ plan, planId, destinations, setDest
                                 onChange={e => setForm({ ...form, name: e.target.value })}
                                 placeholder="Npr. Sidari"
                             />
+                            {errors.name && <span className="error">{errors.name}</span>}
                         </div>
                         <div className="form-group">
-                            <label>Lokacija</label>
+                            <label>Lokacija *</label>
                             <input
                                 value={form.location}
                                 onChange={e => setForm({ ...form, location: e.target.value })}
                                 placeholder="Npr. Krf, Grčka"
                             />
+                            {errors.location && <span className="error">{errors.location}</span>}
                         </div>
                     </div>
                     <div className="form-row">
@@ -108,6 +115,7 @@ export default function SharedDestinations({ plan, planId, destinations, setDest
                                 max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, arrivalDate: e.target.value })}
                             />
+                            {errors.arrivalDate && <span className="error">{errors.arrivalDate}</span>}
                         </div>
                         <div className="form-group">
                             <label>Datum odlaska *</label>
@@ -118,6 +126,7 @@ export default function SharedDestinations({ plan, planId, destinations, setDest
                                 max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, departureDate: e.target.value })}
                             />
+                            {errors.departureDate && <span className="error">{errors.departureDate}</span>}
                         </div>
                     </div>
                     <div className="form-group">
@@ -179,6 +188,8 @@ export default function SharedDestinations({ plan, planId, destinations, setDest
                     ))}
                 </div>
             )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+            {confirmDialog}
         </div>
     );
-}
+}

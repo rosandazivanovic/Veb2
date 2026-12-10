@@ -7,6 +7,7 @@ import travelPlanService from '../services/travelPlanService';
 import AdminPlanCard from '../components/admin/AdminPlanCard';
 import Toast from '../components/shared/Toast';
 import { useToast } from '../hooks/useToast';
+import { useConfirm } from '../hooks/useConfirm';
 import { getErrorMessage } from '../utils/apiError';
 export default function AdminPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -18,6 +19,7 @@ export default function AdminPage() {
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState('newest');
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const switchTab = (tab) => {
         setSearchParams(tab === 'users' ? { tab: 'users' } : {});
@@ -31,7 +33,7 @@ export default function AdminPage() {
     }, []);
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Da li ste sigurni da želite obrisati ovaj plan?')) return;
+        if (!(await confirm('Da li ste sigurni da želite obrisati ovaj plan?'))) return;
         try {
             await travelPlanService.delete(id);
             setPlans(prev => prev.filter(plan => plan.id !== id));
@@ -265,7 +267,8 @@ export default function AdminPage() {
                     {activeTab === 'users' && <UsersTab />}
                 </div>
                 {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+                {confirmDialog}
             </div>
         </div>
     );
-}
+}

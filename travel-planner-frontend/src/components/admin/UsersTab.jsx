@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FiUser, FiShield, FiSearch } from 'react-icons/fi';
 import userService from '../../services/userService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getErrorMessage } from '../../utils/apiError';
 
 const getInitials = (name = '') =>
@@ -23,6 +24,7 @@ export default function UsersTab() {
     const [search, setSearch] = useState('');
     const [updatingId, setUpdatingId] = useState(null);
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const { user: currentUser } = useAuth();
 
@@ -62,7 +64,7 @@ export default function UsersTab() {
             showToast('Ne možete obrisati sopstveni nalog.', 'error');
             return;
         }
-        if (!window.confirm(`Da li ste sigurni da želite obrisati korisnika ${email}? Ova akcija će obrisati i sve njegove planove putovanja.`)) return;
+        if (!(await confirm(`Da li ste sigurni da želite obrisati korisnika ${email}? Ova akcija će obrisati i sve njegove planove putovanja.`))) return;
         try {
             await userService.delete(id);
             setUsers(prev => prev.filter(u => u.id !== id));
@@ -335,6 +337,7 @@ export default function UsersTab() {
                 </div>
         )}
         {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+        {confirmDialog}
     </div>
 );
-}
+}

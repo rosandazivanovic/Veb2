@@ -3,33 +3,45 @@ import { getErrorMessage } from '../../utils/apiError';
 import { CATEGORY_META } from '../../constants/expenseCategories';
 import { formatDate } from '../../utils/formatDate';
 import { getPlanRange, checkNotAfterPlanEnd } from '../../utils/planDates';
+import Toast from './Toast';
+import { useToast } from '../../hooks/useToast';
 
 export default function SharedExpenses({ plan, planId, expenses, setExpenses, canEdit, sharedApi }) {
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState({
         name: '', category: 'other', amount: '', date: '', description: ''
     });
+    const [errors, setErrors] = useState({});
+    const { toast, showToast, hideToast } = useToast();
+
+    const closeForm = () => {
+        setErrors({});
+        setShowForm(false);
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.name || !form.amount || !form.date) {
-            alert('Naziv, iznos i datum su obavezni');
-            return;
+        const err = {};
+        if (!form.name.trim()) err.name = 'Naziv je obavezan';
+        else if (form.name.trim().length < 2) err.name = 'Naziv mora imati najmanje 2 znaka';
+        if (form.amount === '') err.amount = 'Iznos je obavezan';
+        else if (Number(form.amount) < 0) err.amount = 'Iznos ne može biti negativan';
+        if (!form.date) err.date = 'Datum je obavezan';
+        else {
+            const rangeError = checkNotAfterPlanEnd(plan, form.date);
+            if (rangeError) err.date = rangeError;
         }
-        const rangeError = checkNotAfterPlanEnd(plan, form.date);
-        if (rangeError) {
-            alert(rangeError);
-            return;
-        }
+        if (Object.keys(err).length) { setErrors(err); return; }
         try {
             const res = await sharedApi.post(`/travel-plans/${planId}/expenses`, {
                 ...form, amount: Number(form.amount)
             });
             setExpenses(prev => [...prev, res.data]);
             setForm({ name: '', category: 'other', amount: '', date: '', description: '' });
-            setShowForm(false);
+            closeForm();
+            showToast('Trošak uspješno dodan');
         } catch (err) {
-            alert(getErrorMessage(err, 'Greška pri dodavanju troška'));
+            showToast(getErrorMessage(err, 'Greška pri dodavanju troška'), 'error');
         }
     };
 
@@ -41,7 +53,7 @@ export default function SharedExpenses({ plan, planId, expenses, setExpenses, ca
                     <p className="muted-text">{expenses.length} stavki</p>
                 </div>
                 {canEdit && (
-                    <button className="btn-primary" onClick={() => setShowForm(!showForm)} style={{ fontSize: '0.85rem' }}>
+                    <button className="btn-primary" onClick={() => (showForm ? closeForm() : setShowForm(true))} style={{ fontSize: '0.85rem' }}>
                         + Dodaj trošak
                     </button>
                 )}
@@ -55,6 +67,7 @@ export default function SharedExpenses({ plan, planId, expenses, setExpenses, ca
                             <input value={form.name}
                                 onChange={e => setForm({ ...form, name: e.target.value })}
                                 placeholder="Npr. Restoran" />
+                            {errors.name && <span className="error">{errors.name}</span>}
                         </div>
                         <div className="form-group">
                             <label>Kategorija</label>
@@ -72,11 +85,13 @@ export default function SharedExpenses({ plan, planId, expenses, setExpenses, ca
                             <input type="number" min="0" step="0.01" value={form.amount}
                                 onChange={e => setForm({ ...form, amount: e.target.value })}
                                 placeholder="0.00" />
+                            {errors.amount && <span className="error">{errors.amount}</span>}
                         </div>
                         <div className="form-group">
                             <label>Datum *</label>
                             <input type="date" value={form.date} max={getPlanRange(plan).max}
                                 onChange={e => setForm({ ...form, date: e.target.value })} />
+                            {errors.date && <span className="error">{errors.date}</span>}
                         </div>
                     </div>
                     <div className="form-group">
@@ -86,7 +101,7 @@ export default function SharedExpenses({ plan, planId, expenses, setExpenses, ca
                             placeholder="Opis troška..." />
                     </div>
                     <div className="form-actions">
-                        <button type="button" className="btn-secondary" onClick={() => setShowForm(false)}>Otkaži</button>
+                        <button type="button" className="btn-secondary" onClick={closeForm}>Otkaži</button>
                         <button type="submit" className="btn-primary">Dodaj trošak</button>
                     </div>
                 </form>
@@ -130,6 +145,7 @@ export default function SharedExpenses({ plan, planId, expenses, setExpenses, ca
                     })}
                 </div>
             )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
         </div>
     );
-}
+}

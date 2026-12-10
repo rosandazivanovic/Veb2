@@ -5,6 +5,7 @@ import { createActivityModel } from '../../models/Activity';
 import { STATUS } from '../../constants/activityStatuses';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getErrorMessage } from '../../utils/apiError';
 import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
@@ -46,6 +47,7 @@ export default function ActivitiesTab({ planId, plan }) {
     const [formData, setFormData] = useState({ ...createActivityModel(), time: '09:00:00', estimatedCost: '' });
     const [errors, setErrors] = useState({});
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const resetForm = () => {
         setFormData({ ...createActivityModel(), time: '09:00:00', estimatedCost: '' });
@@ -80,7 +82,9 @@ export default function ActivitiesTab({ planId, plan }) {
 
     const validate = () => {
         const err = {};
-        if (!formData.name) err.name = 'Naziv je obavezan';
+        if (!formData.name.trim()) err.name = 'Naziv je obavezan';
+        else if (formData.name.trim().length < 2) err.name = 'Naziv mora imati najmanje 2 znaka';
+        if (!formData.location.trim()) err.location = 'Lokacija je obavezna';
         if (!formData.date) err.date = 'Datum je obavezan';
         else {
             const rangeError = checkInPlanRange(plan, formData.date);
@@ -111,7 +115,7 @@ export default function ActivitiesTab({ planId, plan }) {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Obrisati aktivnost?')) return;
+        if (!(await confirm('Obrisati aktivnost?'))) return;
         try {
             await deleteActivity(id);
             showToast('Aktivnost uspješno obrisana');
@@ -210,10 +214,11 @@ export default function ActivitiesTab({ planId, plan }) {
                     </div>
                     <div className="form-row">
                         <div className="form-group">
-                            <label>Lokacija</label>
+                            <label>Lokacija *</label>
                             <input value={formData.location}
                                 onChange={e => setFormData({ ...formData, location: e.target.value })}
                                 placeholder="Npr. Atina" />
+                            {errors.location && <span className="error">{errors.location}</span>}
                         </div>
                         <div className="form-group">
                             <label>Trošak (€)</label>
@@ -404,6 +409,7 @@ export default function ActivitiesTab({ planId, plan }) {
                 </div>
             )}
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+            {confirmDialog}
         </div>
     );
-}
+}

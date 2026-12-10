@@ -1,7 +1,11 @@
 import { useState } from 'react';
+import { getErrorMessage } from '../../utils/apiError';
+import Toast from './Toast';
+import { useToast } from '../../hooks/useToast';
 
 export default function SharedChecklist({ planId, checklistItems, setChecklistItems, canEdit, sharedApi }) {
     const [newItem, setNewItem] = useState('');
+    const { toast, showToast, hideToast } = useToast();
 
     const completed = checklistItems.filter(c => c.isCompleted).length;
     const progressPercent = checklistItems.length > 0
@@ -12,8 +16,8 @@ export default function SharedChecklist({ planId, checklistItems, setChecklistIt
         try {
             const res = await sharedApi.patch(`/travel-plans/${planId}/checklist/${id}/toggle`);
             setChecklistItems(prev => prev.map(c => c.id === id ? res.data : c));
-        } catch {
-            alert('Greška pri ažuriranju stavke');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri ažuriranju stavke'), 'error');
         }
     };
 
@@ -24,8 +28,8 @@ export default function SharedChecklist({ planId, checklistItems, setChecklistIt
             const res = await sharedApi.post(`/travel-plans/${planId}/checklist`, { name: newItem });
             setChecklistItems(prev => [...prev, res.data]);
             setNewItem('');
-        } catch {
-            alert('Greška pri dodavanju stavke');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri dodavanju stavke'), 'error');
         }
     };
 
@@ -33,8 +37,8 @@ export default function SharedChecklist({ planId, checklistItems, setChecklistIt
         try {
             await sharedApi.delete(`/travel-plans/${planId}/checklist/${id}`);
             setChecklistItems(prev => prev.filter(c => c.id !== id));
-        } catch {
-            alert('Greška pri brisanju stavke');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri brisanju stavke'), 'error');
         }
     };
 
@@ -120,6 +124,7 @@ export default function SharedChecklist({ planId, checklistItems, setChecklistIt
                         ))}
                 </div>
             )}
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
         </div>
     );
-}
+}

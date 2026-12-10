@@ -11,6 +11,8 @@ import EditPlanModal from '../components/plan/EditPlanModal';
 import { formatDate } from '../utils/formatDate';
 import api from '../services/api';
 import { getCorrelationId } from '../utils/apiError';
+import Toast from '../components/shared/Toast';
+import { useToast } from '../hooks/useToast';
 
 
 export default function PlanDetailPage() {
@@ -22,6 +24,7 @@ export default function PlanDetailPage() {
     const [activeTab, setActiveTab] = useState('destinations');
     const [showShare, setShowShare] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
+    const { toast, showToast, hideToast } = useToast();
 
     useEffect(() => {
         let mounted = true;
@@ -65,7 +68,7 @@ export default function PlanDetailPage() {
             }
             const id = getCorrelationId(err);
             if (id && err?.response?.status >= 500) message += ` (kod greške: ${id})`;
-            alert(message);
+            showToast(message, 'error');
         }
     };
 
@@ -275,6 +278,8 @@ export default function PlanDetailPage() {
                     }}
                 />
             )}
+
+            {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
         </div>
     );
-}
+}

@@ -6,6 +6,7 @@ import { CATEGORY_META, CATEGORIES } from '../../constants/expenseCategories';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getErrorMessage } from '../../utils/apiError';
 import { getPlanRange, checkNotAfterPlanEnd } from '../../utils/planDates';
 export default function ExpensesTab({ planId, plan, onChange }) {
@@ -15,6 +16,7 @@ export default function ExpensesTab({ planId, plan, onChange }) {
     const [formData, setFormData] = useState({ ...createExpenseModel(), amount: '' });
     const [errors, setErrors] = useState({});
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
     const budget = plan?.budget || 0;
@@ -78,7 +80,7 @@ export default function ExpensesTab({ planId, plan, onChange }) {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Obrisati trošak?')) return;
+        if (!(await confirm('Obrisati trošak?'))) return;
         try {
             await deleteExpense(id);
             onChange?.();
@@ -291,6 +293,7 @@ export default function ExpensesTab({ planId, plan, onChange }) {
                 </div>
             )}
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+            {confirmDialog}
         </div>
     );
-}
+}

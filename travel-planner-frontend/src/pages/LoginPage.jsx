@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import authService from '../services/authService';
 import { getErrorMessage } from '../utils/apiError';
 
@@ -109,4 +109,4 @@ export default function LoginPage() {
             </div>
         </div>
     );
-}
+}

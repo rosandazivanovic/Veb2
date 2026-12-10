@@ -5,6 +5,7 @@ import { createDestinationModel } from '../../models/Destination';
 import { formatDate } from '../../utils/formatDate';
 import Toast from '../shared/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../../hooks/useConfirm';
 import { getErrorMessage } from '../../utils/apiError';
 import { getPlanRange, checkInPlanRange } from '../../utils/planDates';
 
@@ -16,6 +17,7 @@ export default function DestinationsTab({ planId, plan }) {
     const [formData, setFormData] = useState(createDestinationModel());
     const [errors, setErrors] = useState({});
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     useEffect(() => {
         let mounted = true;
@@ -29,7 +31,7 @@ export default function DestinationsTab({ planId, plan }) {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
-    }, [planId]);
+    }, [planId, showToast]);
 
     const resetForm = () => {
         setFormData(createDestinationModel());
@@ -57,6 +59,7 @@ export default function DestinationsTab({ planId, plan }) {
     const validate = () => {
         const newErrors = {};
         if (!formData.name.trim()) newErrors.name = 'Naziv je obavezan';
+        else if (formData.name.trim().length < 2) newErrors.name = 'Naziv mora imati najmanje 2 znaka';
         if (!formData.location.trim()) newErrors.location = 'Lokacija je obavezna';
         if (!formData.arrivalDate) newErrors.arrivalDate = 'Datum dolaska je obavezan';
         if (!formData.departureDate) newErrors.departureDate = 'Datum odlaska je obavezan';
@@ -95,7 +98,7 @@ export default function DestinationsTab({ planId, plan }) {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Obrisati destinaciju?')) return;
+        if (!(await confirm('Obrisati destinaciju?'))) return;
         try {
             await destinationService.delete(planId, id);
             setDestinations(prev => prev.filter(d => d.id !== id));
@@ -261,6 +264,7 @@ export default function DestinationsTab({ planId, plan }) {
                 </div>
             )}
             {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+            {confirmDialog}
         </div>
     );
-}
+}

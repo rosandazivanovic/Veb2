@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import travelPlanService from '../services/travelPlanService';
 import TravelPlanCard from '../components/plan/TravelPlanCard';
 import CreatePlanModal from '../components/plan/CreatePlanModal';
 import Navbar from '../components/shared/Navbar';
 import Toast from '../components/shared/Toast';
 import { useToast } from '../hooks/useToast';
+import { useConfirm } from '../hooks/useConfirm';
+import { getErrorMessage } from '../utils/apiError';
 export default function DashboardPage() {
     const [plans, setPlans] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -15,11 +17,12 @@ export default function DashboardPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const { toast, showToast, hideToast } = useToast();
+    const { confirm, confirmDialog } = useConfirm();
 
     useEffect(() => {
         travelPlanService.getAll()
             .then(res => setPlans(res.data))
-            .catch(() => setError('Greška pri učitavanju planova'))
+            .catch(err => setError(getErrorMessage(err, 'Greška pri učitavanju planova')))
             .finally(() => setLoading(false));
     }, []);
 
@@ -30,13 +33,13 @@ export default function DashboardPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Da li ste sigurni da želite obrisati ovaj plan?')) return;
+        if (!(await confirm('Da li ste sigurni da želite obrisati ovaj plan?'))) return;
         try {
             await travelPlanService.delete(id);
             setPlans(prev => prev.filter(p => p.id !== id));
             showToast('Plan putovanja uspješno obrisan');
-        } catch {
-            showToast('Greška pri brisanju plana', 'error');
+        } catch (err) {
+            showToast(getErrorMessage(err, 'Greška pri brisanju plana'), 'error');
         }
     };
 
@@ -110,7 +113,8 @@ export default function DashboardPage() {
                     />
                 )}
                 {toast && <Toast message={toast.message} type={toast.type} onClose={hideToast} />}
+                {confirmDialog}
             </div>
         </div>
     );
-}
+}

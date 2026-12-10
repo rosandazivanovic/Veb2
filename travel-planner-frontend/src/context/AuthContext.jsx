@@ -1,7 +1,6 @@
-import { createContext, useContext, useState } from 'react';
+import { useState } from 'react';
 import { storage } from '../services/storage';
-
-const AuthContext = createContext();
+import { AuthContext } from './useAuth';
 
 function isTokenExpired(jwt) {
     try {
@@ -52,6 +51,4 @@ export function AuthProvider({ children }) {
             {children}
         </AuthContext.Provider>
     );
-}
-
-export const useAuth = () => useContext(AuthContext);
+}
