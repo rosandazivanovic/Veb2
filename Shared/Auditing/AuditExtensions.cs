@@ -1,10 +1,13 @@
 using System;
 using System.IO;
+using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 
@@ -58,6 +61,12 @@ namespace TravelPlanner.Auditing
             services.AddTransient<CorrelationIdHandler>();
             services.ConfigureHttpClientDefaults(b => b.AddHttpMessageHandler<CorrelationIdHandler>());
 
+            // Znak života svakih N sekundi (Audit:HeartbeatSeconds, zadano 60, 0 = isključeno), za pravilo R12.
+            var heartbeat = configuration.GetValue<int?>("Audit:HeartbeatSeconds") ?? 60;
+            if (heartbeat > 0)
+                services.AddHostedService(sp => new AuditHeartbeatService(
+                    sp.GetRequiredService<IAuditLogger>(), TimeSpan.FromSeconds(heartbeat)));
+
             return services;
         }
 
@@ -97,6 +106,26 @@ namespace TravelPlanner.Auditing
 
         public static IAuditLogger Audit(this HttpContext context)
             => context.RequestServices.GetRequiredService<IAuditLogger>();
+
+        /// <summary>
+        /// Kojim pravom je zahtjev prošao provjeru pristupa planu: "via=admin" (admin nalog), "via=owner"
+        /// (prijavljeni vlasnik) ili "via=share_link" (token dijeljenog linka, bez prijave). Ide u polje Detail.
+        /// </summary>
+        public static string AccessVia(this HttpContext context)
+        {
+            if (context.User?.Identity?.IsAuthenticated == true)
+                return context.User.FindFirst(ClaimTypes.Role)?.Value == "admin" ? "via=admin" : "via=owner";
+            return "via=share_link";
+        }
+
+        /// <summary>Bilježi izmjenu stavke plana: Subject = planId, Detail = ID stavke i pravo pristupa.</summary>
+        public static void AuditPlanItem(this HttpContext context, string action, int planId, int? itemId,
+            string outcome = AuditOutcome.Success, string? reason = null)
+        {
+            var detail = (itemId.HasValue ? $"itemId:{itemId};" : "") + context.AccessVia()
+                         + (reason != null ? ";" + reason : "");
+            context.Audit().Log(action, outcome, $"planId:{planId}", detail);
+        }
     }
 
     public sealed class AccessDeniedAuditMiddleware
@@ -107,9 +136,28 @@ namespace TravelPlanner.Auditing
 
         public async Task InvokeAsync(HttpContext context)
         {
-            await _next(context);
+            try
+            {
+                await _next(context);
+            }
+            catch (Exception ex)
+            {
+                // Neobrađena greška: ranije je završavala samo u app-*.log, koji se ne šalje u SIEM.
+                // Upisuje se samo tip izuzetka (bez poruke, koja može sadržati podatke), pa se izuzetak
+                // prosljeđuje dalje, da odgovor ostane isti (HTTP 500).
+                if (!context.RequestAborted.IsCancellationRequested)
+                    context.Audit().Log(AuditActions.ServiceError, AuditOutcome.Failure, detail: DescribeException(ex));
+                throw;
+            }
 
             var status = context.Response.StatusCode;
+            if (status >= 500 && !context.Items.ContainsKey(AuditLogger.LoggedFlag))
+            {
+                // 5xx bez izuzetka (npr. 503 kada drugi servis ne odgovara pri provjeri pristupa).
+                context.Audit().Log(AuditActions.ServiceError, AuditOutcome.Failure, detail: $"http_{status}");
+                return;
+            }
+
             if ((status == 401 || status == 403) && !context.Items.ContainsKey(AuditLogger.LoggedFlag))
             {
                 context.Audit().Log(
@@ -117,6 +165,14 @@ namespace TravelPlanner.Auditing
                     AuditOutcome.Denied,
                     detail: status == 401 ? UnauthorizedReason(context) : "http_403");
             }
+        }
+
+        // Npr. "DbUpdateException<SqlException": vanjski i najdublji tip, dovoljno za razlikovanje greške baze od greške u kodu.
+        private static string DescribeException(Exception ex)
+        {
+            var inner = ex;
+            while (inner.InnerException != null) inner = inner.InnerException;
+            return inner == ex ? ex.GetType().Name : $"{ex.GetType().Name}<{inner.GetType().Name}";
         }
 
         // Razlikuje istekao token od krivotvorenog (loš potpis) i od zahtjeva bez ikakvog tokena.

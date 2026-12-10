@@ -14,11 +14,11 @@ Jedan red u fajlu je jedan događaj, spreman za slanje u SIEM.
 | `AuditOutcome` | `success`, `failure` ili `denied` |
 | `UserId`, `UserRole` | Prijavljeni korisnik (prazno ako zahtjev nije autentifikovan) |
 | `Subject` | Na šta se događaj odnosi (email pri prijavi, `planId:5`, `userId:3`, otisak tokena) |
-| `ClientIp` | IP adresa klijenta: prvi unos iz `X-Forwarded-For` **samo ako je zahtjev stigao od našeg proxy-ja** (loopback ili `Audit:TrustedProxies`), inače adresa direktnog pozivaoca. Gateway zaglavlju nikad ne vjeruje. |
+| `ClientIp` | IP adresa klijenta: prvi unos iz `X-Forwarded-For` **samo ako je zahtjev stigao od našeg proxy-ja** (loopback, adresa samog računara, npr. link-local adresa SF reverse proxy-ja, ili `Audit:TrustedProxies`), inače adresa direktnog pozivaoca. Gateway zaglavlju nikad ne vjeruje. |
 | `ForwardedFor` | Sirova vrijednost `X-Forwarded-For` (čuva se radi istrage, i kada joj se ne vjeruje) |
 | `CorrelationId` | Isti ID kroz sve servise za jedan korisnikov zahtjev |
 | `Method`, `Path` | HTTP metoda i putanja |
-| `Detail` | Kratak razlog (npr. `invalid_credentials`, `token_expired`), nikad lozinka ni cijeli token |
+| `Detail` | Kratak razlog (npr. `invalid_credentials`, `token_expired`) ili ID stavke i pravo pristupa (`itemId:41;via=owner`), nikad lozinka, cijeli token ni sadržaj polja |
 | `UserAgent` | Preglednik/klijent |
 
 Tokeni dijeljenih linkova se nikad ne upisuju, samo kratki SHA-256 otisak (`token:ab12cd34`),
@@ -35,22 +35,34 @@ da se isti token može prepoznati u više događaja.
 | `access.forbidden` | svi | denied | Pristup tuđim resursima, nedovoljna prava (HTTP 403) |
 | `user.role_change` | user | success, failure, denied | Eskalacija privilegija, zloupotreba admin naloga |
 | `user.delete` | user | success, failure, denied | Zloupotreba admin naloga, uništavanje podataka |
-| `plan.read` | travel | denied | Čitanje tuđeg ili nepostojećeg plana (isprobavanje ID-jeva, IDOR) |
-| `plan.update` | travel | denied | Izmjena tuđeg ili nepostojećeg plana |
-| `plan.delete` | travel | success, failure, denied | Brisanje tuđih planova, uništavanje podataka |
+| `plan.create` | travel | success | Trag o tome ko je napravio plan (`Subject`: `planId` novog plana) |
+| `plan.read` | travel | success, denied | `denied`: čitanje tuđeg ili nepostojećeg plana (IDOR). `success` samo kada admin otvori tuđi plan (`Detail`: `admin_access;ownerId:8`); vlasnikovo čitanje se ne bilježi |
+| `plan.update` | travel | success, denied | Ko je i kojim pravom izmijenio plan (`via=owner` / `via=admin`); `denied` = tuđi ili nepostojeći plan |
+| `plan.delete` | travel | success, failure, denied | Brisanje tuđih planova, uništavanje podataka; admin koji briše tuđi plan dobija `admin_access;ownerId:<id>` |
 | `plan.delete_all_for_user` | travel | success | Masovno brisanje (interni poziv pri brisanju korisnika) |
 | `plan.cleanup` | expense, checklist | success | Potvrda da su podaci obrisani pri brisanju plana (isti `CorrelationId` kao `plan.delete`) |
 | `plan.export_pdf` | travel | success, failure, denied | Izvlačenje podataka (data exfiltration) |
 | `share.create` | travel | success, denied | Neovlašteno dijeljenje tuđeg plana |
 | `share.access` | travel, expense, checklist | success, failure | Pogađanje tokena dijeljenih linkova (i preko `X-Shared-Token` na destinacije, aktivnosti, troškove i listu) |
 | `share.write` | travel | success | Izmjene podataka preko dijeljenog linka sa pravom izmjene |
+| `activity.create`, `activity.update`, `activity.delete` | travel | success, denied | Ko je dodao, izmijenio ili obrisao aktivnost |
+| `destination.create`, `destination.update`, `destination.delete` | travel | success, denied | Isto za destinacije |
+| `expense.create`, `expense.update`, `expense.delete` | expense | success, denied | Isto za troškove (manipulacija finansijskim podacima) |
+| `checklist.create`, `checklist.update`, `checklist.delete` | checklist | success, denied | Isto za listu stvari; `update` je označavanje stavke (`toggle;completed:true`) |
 | `internal.secret_failure` | travel, expense, checklist | denied | Direktan poziv servisa mimo gateway-a sa pogrešnom internom tajnom |
 | `gateway.blocked_internal` | gateway | denied | Pokušaj pozivanja internog endpointa kroz gateway (`access-check`, `internal/by-user`, `expenses/total`, brisanje svih troškova/stavki plana); gateway vraća 404 |
 | `gateway.upstream_error` | gateway | failure | Servis iza gateway-a vratio 5xx (nedostupan, timeout 504) |
+| `service.error` | user, travel, expense, checklist | failure | Neobrađen izuzetak ili odgovor 5xx u samom servisu. `Detail`: tip izuzetka (npr. `DbUpdateException<SqlException`) ili `http_503`; poruka izuzetka se ne upisuje jer može sadržati podatke |
+| `service.heartbeat` | svi | success | Znak života svakih 60 s (`Audit:HeartbeatSeconds`, 0 = isključeno), `Detail`: `uptime_min:<n>`. Kad prestane stizati, okida R12 (servis pao ili logovi ne stižu) |
+
+Za izmjene stavki (`activity.*`, `destination.*`, `expense.*`, `checklist.*`) `Subject` je uvijek `planId:<id>`, a `Detail`
+ID stavke i pravo kojim je izmjena napravljena: `via=owner` (vlasnik), `via=admin` ili `via=share_link` (dijeljeni link,
+tada je `UserId` prazan, a isti zahtjev ima i `share.write` sa otiskom tokena). Ishod `denied` sa `not_found_in_plan` znači
+da stavka ne pripada tom planu (npr. pokušaj izmjene tuđe stavke) i broji se u pravilo R6. Sadržaj polja (naziv, iznos,
+opis) se ne upisuje, samo ID-jevi. Pretraga svih izmjena jednog plana u Kibani: `Subject : "planId:13"`.
 
 ## Planirani događaji (sljedeće faze)
 
-- Admin pregleda ili izvozi tuđi plan.
 - Ograničenje broja zahtjeva (rate limiting) na gateway-u.
 - Potpuni pristupni log gateway-a (svaki zahtjev: putanja, status, trajanje); sada se bilježe samo 5xx i blokirani interni pozivi.
 

@@ -16,6 +16,10 @@
       Spraying        R2   ista lozinka na 12 naloga
       BruteForce      R1, R3  8 pogrešnih lozinki redom
       ParallelBrute   R1, R3  20 pogrešnih lozinki ISTOVREMENO (najviše 5 smije doći do provjere lozinke)
+      SuccessAfterFail R13 3 pogrešne lozinke za -Email, pa ispravna (kao da je napadač pogodio lozinku)  (-Email -Password)
+
+  R12 (servis ne šalje heartbeat) i R14 (neobrađena greška) se ne simuliraju skriptom: za R12 zaustavi Filebeat
+  ili servis na 5+ minuta, za R14 zaustavi SQL Server servis i otvori listu planova (vidi docs/detection-rules.md).
 
   All pokreće sve scenarije za koje su dati parametri. Prvo idu MassPdf, Forbidden i RoleChange (trebaju
   ispravnu prijavu), a na kraju napadi koji zaključavaju nalog. BruteForce i ParallelBrute koriste
@@ -28,7 +32,8 @@
 #>
 param(
     [ValidateSet("All", "MassPdf", "Forbidden", "RoleChange", "ShareGuess", "ShareGuessApi", "BadToken",
-                 "BadTokenExpense", "InternalProbe", "InternalBypass", "Spraying", "BruteForce", "ParallelBrute")]
+                 "BadTokenExpense", "InternalProbe", "InternalBypass", "Spraying", "BruteForce", "ParallelBrute",
+                 "SuccessAfterFail")]
     [string]$Scenario = "All",
     [string]$Gateway = "http://localhost:5000",
     [string]$ReverseProxy = "http://localhost:19081/TravelPlannerApp",
@@ -198,6 +203,18 @@ function Parallel-Brute {
     Write-Host "  (očekivano: najviše 5 puta 401, ostalo 429; prije ispravke svih 20 je moglo dobiti 401)"
 }
 
+function Success-After-Fail {
+    if (-not $Email -or -not $Password) { Skip "SuccessAfterFail" "-Email -Password"; return }
+    Write-Host "`n== Uspješna prijava nakon 3 neuspjele za $Email (R13) =="
+    1..3 | ForEach-Object {
+        $code = Send "POST" "$Gateway/api/auth/login" @{ email = $Email; password = "pogresno$_" } @{}
+        Write-Host ("  pogrešna lozinka {0}: HTTP {1}" -f $_, $code)
+    }
+    $code = Send "POST" "$Gateway/api/auth/login" @{ email = $Email; password = $Password } @{}
+    Write-Host ("  ispravna lozinka: HTTP {0}" -f $code)
+    Write-Host "  (očekivano: 401, 401, 401, pa 200; nalog se ne zaključava jer je granica 5)"
+}
+
 switch ($Scenario) {
     "MassPdf"         { Mass-Pdf }
     "Forbidden"       { Forbidden }
@@ -211,8 +228,9 @@ switch ($Scenario) {
     "Spraying"        { Spraying }
     "BruteForce"      { Brute-Force }
     "ParallelBrute"   { Parallel-Brute }
+    "SuccessAfterFail" { Success-After-Fail }
     "All" {
-        Mass-Pdf; Forbidden; Role-Change
+        Mass-Pdf; Forbidden; Role-Change; Success-After-Fail
         Share-Guess; Share-Guess-Api; Bad-Token; Bad-Token-Expense
         Internal-Probe; Internal-Bypass
         Spraying; Brute-Force; Parallel-Brute

@@ -48,7 +48,18 @@ namespace TravelService.Controllers
                 HttpContext.Audit().Log(AuditActions.PlanRead, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
                 return NotFound();
             }
+
+            await AuditAdminAccess(AuditActions.PlanRead, id);
             return Ok(plan);
+        }
+
+        // Admin smije vidjeti i mijenjati tuđe planove; to se bilježi da bi zloupotreba admin naloga ostavila trag.
+        private async Task AuditAdminAccess(string action, int planId)
+        {
+            if (GetUserRole() != "admin") return;
+            var ownerId = await _service.GetOwnerId(planId);
+            if (ownerId.HasValue && ownerId.Value != GetUserId())
+                HttpContext.Audit().Log(action, AuditOutcome.Success, $"planId:{planId}", $"admin_access;ownerId:{ownerId}");
         }
 
         [HttpPost]
@@ -64,6 +75,7 @@ namespace TravelService.Controllers
                 return BadRequest(new { message = "Budžet ne može biti negativan." });
 
             var plan = await _service.Create(dto, GetUserId());
+            HttpContext.Audit().Log(AuditActions.PlanCreate, AuditOutcome.Success, $"planId:{plan.Id}");
             return CreatedAtAction(nameof(GetById), new { id = plan.Id }, plan);
         }
 
@@ -85,6 +97,8 @@ namespace TravelService.Controllers
                 HttpContext.Audit().Log(AuditActions.PlanUpdate, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
                 return NotFound();
             }
+
+            HttpContext.Audit().Log(AuditActions.PlanUpdate, AuditOutcome.Success, $"planId:{id}", HttpContext.AccessVia());
             return Ok(plan);
         }
 
@@ -93,6 +107,8 @@ namespace TravelService.Controllers
         {
             try
             {
+                // Vlasnik se čita prije brisanja; poslije brisanja plana više ga nema.
+                var ownerId = GetUserRole() == "admin" ? await _service.GetOwnerId(id) : null;
                 var result = await _service.Delete(id, GetUserId(), GetUserRole());
                 if (!result)
                 {
@@ -100,7 +116,10 @@ namespace TravelService.Controllers
                     return NotFound();
                 }
 
-                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Success, $"planId:{id}");
+                var detail = ownerId.HasValue && ownerId.Value != GetUserId()
+                    ? $"admin_access;ownerId:{ownerId}"
+                    : HttpContext.AccessVia();
+                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Success, $"planId:{id}", detail);
                 return NoContent();
             }
             catch (HttpRequestException)

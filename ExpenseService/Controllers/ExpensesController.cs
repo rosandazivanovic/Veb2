@@ -48,6 +48,7 @@ namespace ExpenseService.Controllers
                 return BadRequest(new { message = dateError });
 
             var expense = await _service.Create(planId, dto);
+            HttpContext.AuditPlanItem(AuditActions.ExpenseCreate, planId, expense.Id);
             return CreatedAtAction(nameof(GetAll), new { planId }, expense);
         }
 
@@ -66,7 +67,12 @@ namespace ExpenseService.Controllers
                 return BadRequest(new { message = dateError });
 
             var expense = await _service.Update(planId, id, dto);
-            if (expense == null) return NotFound();
+            if (expense == null)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ExpenseUpdate, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ExpenseUpdate, planId, id);
             return Ok(expense);
         }
 
@@ -75,7 +81,12 @@ namespace ExpenseService.Controllers
         public async Task<IActionResult> Delete(int planId, int id)
         {
             var result = await _service.Delete(planId, id);
-            if (!result) return NotFound();
+            if (!result)
+            {
+                HttpContext.AuditPlanItem(AuditActions.ExpenseDelete, planId, id, AuditOutcome.Denied, "not_found_in_plan");
+                return NotFound();
+            }
+            HttpContext.AuditPlanItem(AuditActions.ExpenseDelete, planId, id);
             return NoContent();
         }
 

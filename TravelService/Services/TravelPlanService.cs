@@ -69,6 +69,15 @@ namespace TravelService.Services
             return plan == null ? null : await MapToDto(plan);
         }
 
+        /// <summary>ID vlasnika plana ili null ako plan ne postoji (za audit admin pristupa tuđem planu).</summary>
+        public async Task<int?> GetOwnerId(int id)
+        {
+            return await _context.TravelPlans
+                .Where(p => p.Id == id)
+                .Select(p => (int?)p.UserId)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task<TravelPlanResponseDto> Create(CreateTravelPlanDto dto, int userId)
         {
             var plan = new TravelPlan
