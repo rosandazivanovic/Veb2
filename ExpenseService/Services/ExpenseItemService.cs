@@ -83,6 +83,16 @@ namespace ExpenseService.Services
                 .SumAsync(e => e.Amount);
         }
 
+        /// <summary>Ukupni troškovi po planu, jednim SQL upitom (GROUP BY). Planovi bez troškova nisu u rezultatu.</summary>
+        public async Task<Dictionary<int, decimal>> GetTotalsSpent(List<int> planIds)
+        {
+            return await _context.Expenses
+                .Where(e => planIds.Contains(e.TravelPlanId))
+                .GroupBy(e => e.TravelPlanId)
+                .Select(g => new { PlanId = g.Key, Total = g.Sum(e => e.Amount) })
+                .ToDictionaryAsync(x => x.PlanId, x => x.Total);
+        }
+
         private static ExpenseResponseDto MapToDto(Expense e) => new()
         {
             Id = e.Id,
@@ -93,4 +103,4 @@ namespace ExpenseService.Services
             Description = e.Description
         };
     }
-}
+}

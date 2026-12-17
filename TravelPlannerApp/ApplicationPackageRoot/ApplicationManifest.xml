@@ -6,9 +6,9 @@
     <ServiceManifestRef ServiceManifestName="TravelServicePkg" ServiceManifestVersion="1.0.0" />
     <ConfigOverrides />
   </ServiceManifestImport>
-  <!-- ChecklistService -->
-  <!-- ApiGateway -->
   <!-- UserService -->
+  <!-- ApiGateway -->
+  <!-- ChecklistService -->
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="UserServicePkg" ServiceManifestVersion="1.0.0" />
     <ConfigOverrides />

@@ -56,7 +56,9 @@ export default function AdminPlanCard({ plan, onDelete }) {
                 }}>
                     <span>Potrošeno</span>
                     <span style={{ fontWeight: 700, color: 'var(--text)' }}>
-                        {Number(plan.totalSpent || 0).toFixed(2)} € / {Number(plan.budget || 0).toFixed(2)} €
+                        {plan.totalSpentAvailable === false
+                            ? <span title="Servis za troškove trenutno ne odgovara">nije dostupno</span>
+                            : `${Number(plan.totalSpent || 0).toFixed(2)} €`} / {Number(plan.budget || 0).toFixed(2)} €
                     </span>
                 </div>
                 <div className="budget-bar">
@@ -84,4 +86,4 @@ export default function AdminPlanCard({ plan, onDelete }) {
 
         </div>
     );
-}
+}

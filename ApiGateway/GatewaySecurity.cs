@@ -19,6 +19,7 @@ namespace ApiGateway
             new(@"^/api/travel-plans/[^/]+/access-check/?$", Opts),   // provjera pristupa za Expense/Checklist
             new(@"^/api/travel-plans/internal(/|$)", Opts),            // brisanje svih planova korisnika
             new(@"^/api/travel-plans/[^/]+/expenses/total/?$", Opts),  // ukupni trošak za PDF
+            new(@"^/api/internal(/|$)", Opts),                          // zbirni ukupni troškovi za listu planova
         };
 
         // DELETE nad cijelom kolekcijom (bez ID-a stavke) briše sve troškove / stavke plana: samo interni poziv.

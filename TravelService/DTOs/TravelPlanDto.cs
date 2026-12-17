@@ -58,6 +58,8 @@ namespace TravelService.DTOs
         public string? Notes { get; set; }
         public decimal TotalSpent { get; set; }
         public decimal RemainingBudget { get; set; }
+        /// <summary>false kada ExpenseService nije odgovorio: TotalSpent tada nije stvarna vrijednost (ranije se tiho prikazivala 0).</summary>
+        public bool TotalSpentAvailable { get; set; } = true;
         public DateTime CreatedAt { get; set; }
     }
 
@@ -65,4 +67,12 @@ namespace TravelService.DTOs
     {
         public decimal TotalSpent { get; set; }
     }
-}
+
+    /// <summary>Ishod brisanja plana. Plan se briše prvo; troškovi i lista u drugim servisima se čiste poslije.</summary>
+    public class PlanDeleteResult
+    {
+        public bool Found { get; init; }
+        /// <summary>Servisi u kojima čišćenje povezanih podataka nije uspjelo (npr. "expenses"); prazno = sve očišćeno.</summary>
+        public List<string> CleanupFailed { get; init; } = new();
+    }
+}

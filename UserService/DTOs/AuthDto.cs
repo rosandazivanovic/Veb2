@@ -13,8 +13,10 @@ namespace UserService.DTOs
         [StringLength(150)]
         public string Email { get; set; } = string.Empty;
 
+        // Ista pravila kao za admin nalog (DbSeeder): najmanje 8 znakova, bar jedno slovo i jedna cifra.
         [Required]
-        [StringLength(100, MinimumLength = 6)]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Lozinka mora imati najmanje 8 znakova.")]
+        [RegularExpression(@"^(?=.*\p{L})(?=.*\d).+$", ErrorMessage = "Lozinka mora sadržati bar jedno slovo i jednu cifru.")]
         public string Password { get; set; } = string.Empty;
     }
 
@@ -53,4 +55,4 @@ namespace UserService.DTOs
         public string Role { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
     }
-}
+}

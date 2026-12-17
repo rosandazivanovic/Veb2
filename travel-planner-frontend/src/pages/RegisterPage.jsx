@@ -21,8 +21,10 @@ export default function RegisterPage() {
         const newErrors = {};
         if (!formData.name) newErrors.name = 'Ime je obavezno';
         if (!formData.email) newErrors.email = 'Email je obavezan';
-        if (!formData.password || formData.password.length < 6)
-            newErrors.password = 'Lozinka mora imati najmanje 6 karaktera';
+        if (!formData.password || formData.password.length < 8)
+            newErrors.password = 'Lozinka mora imati najmanje 8 karaktera';
+        else if (!/\p{L}/u.test(formData.password) || !/\d/.test(formData.password))
+            newErrors.password = 'Lozinka mora sadržati bar jedno slovo i jednu cifru';
         return newErrors;
     };
 

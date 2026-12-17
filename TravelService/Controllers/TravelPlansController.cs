@@ -91,6 +91,10 @@ namespace TravelService.Controllers
             if (dto.Budget < 0)
                 return BadRequest(new { message = "Budžet ne može biti negativan." });
 
+            var rangeError = await _service.CheckItemsInRange(id, dto.StartDate, dto.EndDate);
+            if (rangeError != null)
+                return BadRequest(new { message = rangeError });
+
             var plan = await _service.Update(id, dto, GetUserId(), GetUserRole());
             if (plan == null)
             {
@@ -105,28 +109,25 @@ namespace TravelService.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            try
+            // Vlasnik se čita prije brisanja; poslije brisanja plana više ga nema.
+            var ownerId = GetUserRole() == "admin" ? await _service.GetOwnerId(id) : null;
+            var result = await _service.Delete(id, GetUserId(), GetUserRole());
+            if (!result.Found)
             {
-                // Vlasnik se čita prije brisanja; poslije brisanja plana više ga nema.
-                var ownerId = GetUserRole() == "admin" ? await _service.GetOwnerId(id) : null;
-                var result = await _service.Delete(id, GetUserId(), GetUserRole());
-                if (!result)
-                {
-                    HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
-                    return NotFound();
-                }
+                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Denied, $"planId:{id}", "not_found_or_not_owner");
+                return NotFound();
+            }
 
-                var detail = ownerId.HasValue && ownerId.Value != GetUserId()
-                    ? $"admin_access;ownerId:{ownerId}"
-                    : HttpContext.AccessVia();
-                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Success, $"planId:{id}", detail);
-                return NoContent();
-            }
-            catch (HttpRequestException)
-            {
-                HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Failure, $"planId:{id}", "dependent_cleanup_failed");
-                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo, plan nije obrisan. Pokušajte ponovo." });
-            }
+            var detail = ownerId.HasValue && ownerId.Value != GetUserId()
+                ? $"admin_access;ownerId:{ownerId}"
+                : HttpContext.AccessVia();
+            HttpContext.Audit().Log(AuditActions.PlanDelete, AuditOutcome.Success, $"planId:{id}", detail);
+
+            // Plan je obrisan; ako drugi servis nije očistio svoje podatke, to ostaje zabilježeno za ručno čišćenje.
+            if (result.CleanupFailed.Count > 0)
+                HttpContext.Audit().Log(AuditActions.PlanCleanup, AuditOutcome.Failure, $"planId:{id}",
+                    "pending:" + string.Join(",", result.CleanupFailed));
+            return NoContent();
         }
 
         [HttpDelete("internal/by-user/{userId}")]
@@ -142,16 +143,12 @@ namespace TravelService.Controllers
                 return Unauthorized();
             }
 
-            try
-            {
-                await _service.DeleteAllForUser(userId);
-                HttpContext.Audit().Log(AuditActions.PlanDeleteAllForUser, AuditOutcome.Success, $"userId:{userId}");
-                return NoContent();
-            }
-            catch (HttpRequestException)
-            {
-                return StatusCode(502, new { message = "Brisanje povezanih podataka nije uspjelo. Pokušajte ponovo." });
-            }
+            var failed = await _service.DeleteAllForUser(userId);
+            HttpContext.Audit().Log(AuditActions.PlanDeleteAllForUser, AuditOutcome.Success, $"userId:{userId}");
+            foreach (var (planId, services) in failed)
+                HttpContext.Audit().Log(AuditActions.PlanCleanup, AuditOutcome.Failure, $"planId:{planId}",
+                    $"pending:{string.Join(",", services)};userId:{userId}");
+            return NoContent();
         }
 
         private async Task<IActionResult> AccessResult(int planId, bool hasAccess, bool canEdit)
@@ -195,4 +192,4 @@ namespace TravelService.Controllers
             return Ok(new { hasAccess = false, canEdit = false });
         }
     }
-}
+}
