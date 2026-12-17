@@ -5,16 +5,18 @@ upisuju u `C:\TravelPlannerLogs\audit-*.json` i šalje ih u Elasticsearch, a Kib
 
 ## Pokretanje
 1. Pokreni Docker Desktop (čekaj "Engine running").
-2. U ovom folderu: `docker compose up -d`
+2. Samo prvi put, u ovom folderu: `.\new-env.ps1` (napravi `.env` sa nasumičnim lozinkama; fajl nije u gitu).
+3. U ovom folderu: `docker compose up -d`
    (kratkotrajni kontejner `tp-es-setup` podesi brisanje podataka nakon 30 dana i indeks alarma, a
    `tp-kibana-setup` uveze Kibana objekte iz `setup/kibana-objects.ndjson`; oba se zatim ugase)
-3. Sačekaj 1 do 2 minute, pa otvori http://localhost:5601 (Kibana).
-4. Sve je već napravljeno, ništa se ne podešava ručno:
+4. Sačekaj 1 do 2 minute, pa otvori http://localhost:5601 (Kibana) i prijavi se kao `tp_analyst`
+   (samo čitanje) ili `elastic` (administrator); lozinke su u `.env`.
+5. Sve je već napravljeno, ništa se ne podešava ručno:
    - Data View-ovi **TravelPlanner Audit** (`travelplanner-audit-*`) i **TravelPlanner Alarmi** (`travelplanner-alerts-*`);
    - dashboard **TravelPlanner SIEM** (neuspjele prijave kroz vrijeme, događaji po tipu, odbijeni zahtjevi po IP,
      alarmi po pravilu, heartbeat servisa);
    - sačuvana pretraga **Audit pregled** u Discoveru.
-5. Otvori **Discover**: tu su svi događaji. Pretraga po korisniku, akciji ili `CorrelationId`.
+6. Otvori **Discover**: tu su svi događaji. Pretraga po korisniku, akciji ili `CorrelationId`.
    Heartbeat stvara 5 zapisa u minuti; za lakši pregled dodaj `not AuditAction : "service.heartbeat"`.
 
 Ako u Kibani izmijeniš dashboard i želiš da izmjena ostane u repozitoriju: Stack Management, Saved objects,
@@ -29,9 +31,18 @@ Iz foldera `detections`:
 
 Pravila su opisana u `docs/detection-rules.md`.
 
-## Bezbjednost lokalnog okruženja
-Elasticsearch i Kibana rade bez lozinke, pa su portovi vezani samo za `127.0.0.1` i nisu dostupni
-drugim računarima u mreži. U produkciji treba uključiti `xpack.security` (TLS, korisnici, uloge).
+## Bezbjednost
+Uključena je prijava i kontrola pristupa (`xpack.security`). Svaka komponenta ima svoj nalog:
+
+| Nalog | Uloga | Smije |
+|---|---|---|
+| `tp_filebeat` | `travelplanner_writer` | samo dodaje audit događaje; ne može ih čitati, mijenjati ni brisati |
+| `tp_detector` | `travelplanner_detector` | čita audit događaje, dodaje i čita alarme (`run-detections.ps1`) |
+| `tp_analyst` | `viewer` | samo čitanje u Kibani (Discover, dashboard) |
+| `elastic` | `superuser` | administracija; koristi se samo za podešavanje |
+
+Audit događaje tako može obrisati samo administrator, a ne nalog kojim ih aplikacija šalje ni nalog detekcije.
+Portovi su i dalje vezani samo za `127.0.0.1`; TLS nije uključen jer sve radi na jednom računaru.
 Audit događaji i alarmi se brišu nakon 30 dana (ILM politika `travelplanner-30d`), kao i lokalni fajlovi.
 
 ## Zaustavljanje

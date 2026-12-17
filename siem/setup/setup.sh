@@ -4,13 +4,15 @@
 #  2. šablon za audit događaje (travelplanner-audit-*): data stream kao i ranije (Filebeat 8), tekstualna polja su
 #     keyword, da rade term upiti i agregacije;
 #  3. šablon za alarme koje upisuje run-detections.ps1 (travelplanner-alerts-*);
-#  4. politika se dodjeljuje i audit indeksima koji već postoje.
-# Ako Elasticsearch odbije zahtjev, ispisuje se njegov odgovor i skripta staje.
+#  4. politika se dodjeljuje i audit indeksima koji već postoje;
+#  5. uloge i nalozi sa najmanjim potrebnim pravima (Filebeat, detekcija, analitičar) i lozinka za kibana_system.
+# Ako Elasticsearch odbije zahtjev, ispisuje se njegov odgovor i skripta staje. Lozinke dolaze iz siem/.env.
 ES=${ES:-http://elasticsearch:9200}
+AUTH="elastic:${ELASTIC_PASSWORD}"
 
 put() {
   local label=$1 path=$2 body=$3 code
-  code=$(curl -s -o /tmp/odgovor -w '%{http_code}' -X PUT "$ES/$path" -H 'Content-Type: application/json' -d "$body")
+  code=$(curl -s -u "$AUTH" -o /tmp/odgovor -w '%{http_code}' -X PUT "$ES/$path" -H 'Content-Type: application/json' -d "$body")
   if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
     echo "GREŠKA: $label (HTTP $code)"
     cat /tmp/odgovor; echo
@@ -67,3 +69,30 @@ put "Šablon travelplanner-alerts" "_index_template/travelplanner-alerts" '{
 put "Postojeći audit indeksi" "travelplanner-audit-*/_settings?allow_no_indices=true&expand_wildcards=all" '{
   "index.lifecycle.name": "travelplanner-30d"
 }'
+
+# ---------------- Uloge i nalozi ----------------
+# Filebeat: samo dodavanje događaja (create_doc), bez čitanja, izmjene i brisanja.
+put "Uloga travelplanner_writer" "_security/role/travelplanner_writer" '{
+  "cluster": ["monitor", "read_ilm", "read_pipeline"],
+  "indices": [ { "names": ["travelplanner-audit-*"], "privileges": ["create_doc", "auto_configure", "view_index_metadata"] } ]
+}'
+
+# Detekcija: čita audit događaje, dodaje i čita alarme. Ne može mijenjati ni brisati audit događaje.
+put "Uloga travelplanner_detector" "_security/role/travelplanner_detector" '{
+  "indices": [
+    { "names": ["travelplanner-audit-*"],  "privileges": ["read", "view_index_metadata"] },
+    { "names": ["travelplanner-alerts-*"], "privileges": ["read", "create_doc", "create_index", "auto_configure", "view_index_metadata"] }
+  ]
+}'
+
+user() {
+  local name=$1 password=$2 roles=$3 full=$4
+  if [ ${#password} -lt 8 ]; then echo "GREŠKA: lozinka za $name nije postavljena u siem/.env (najmanje 8 znakova)"; exit 1; fi
+  put "Nalog $name" "_security/user/$name" "{\"password\": \"$password\", \"roles\": $roles, \"full_name\": \"$full\"}"
+}
+user tp_filebeat "$FILEBEAT_PASSWORD"    '["travelplanner_writer"]'   "Filebeat (slanje audit događaja)"
+user tp_detector "$TP_DETECTOR_PASSWORD" '["travelplanner_detector"]' "Detekcija (run-detections.ps1)"
+user tp_analyst  "$TP_ANALYST_PASSWORD"  '["viewer"]'                 "Analitičar (samo čitanje u Kibani)"
+
+if [ ${#KIBANA_SYSTEM_PASSWORD} -lt 8 ]; then echo "GREŠKA: KIBANA_SYSTEM_PASSWORD nije postavljen u siem/.env"; exit 1; fi
+put "Lozinka kibana_system" "_security/user/kibana_system/_password" "{\"password\": \"$KIBANA_SYSTEM_PASSWORD\"}"

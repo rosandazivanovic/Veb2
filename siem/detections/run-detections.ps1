@@ -19,6 +19,9 @@
 #>
 param(
     [string]$Es = "http://localhost:9200",
+    # Nalog sa pravom čitanja audit događaja i upisa alarma; lozinka se čita iz siem/.env (TP_DETECTOR_PASSWORD)
+    [string]$EsUser = "tp_detector",
+    [string]$EsPassword = "",
     [int]$Minutes = 15,
     [switch]$Loop,
     [int]$IntervalSeconds = 60,
@@ -27,6 +30,19 @@ param(
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+if (-not $EsPassword) {
+    $envFile = Join-Path $PSScriptRoot "..\.env"
+    if (Test-Path $envFile) {
+        $line = Get-Content $envFile | Where-Object { $_ -match '^\s*TP_DETECTOR_PASSWORD\s*=' } | Select-Object -First 1
+        if ($line) { $EsPassword = ($line -split '=', 2)[1].Trim() }
+    }
+}
+if (-not $EsPassword) {
+    Write-Host "Nema lozinke za ${EsUser}: napravi siem\.env (.\new-env.ps1 u folderu siem) ili proslijedi -EsPassword." -ForegroundColor Red
+    exit 1
+}
+$authHeader = @{ Authorization = "Basic " + [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("${EsUser}:${EsPassword}")) }
 
 $auditIndex  = "travelplanner-audit-*"
 $alertsIndex = "travelplanner-alerts-*"
@@ -56,7 +72,7 @@ $rules = @(
 function Invoke-Es([string]$Method, [string]$Path, $BodyObject) {
     $json  = $BodyObject | ConvertTo-Json -Depth 10 -Compress
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)   # UTF-8 i u Windows PowerShellu 5.1 (č, ć, ž u nazivima)
-    return Invoke-RestMethod -Method $Method -Uri "$Es/$Path" -ContentType "application/json; charset=utf-8" -Body $bytes
+    return Invoke-RestMethod -Method $Method -Uri "$Es/$Path" -Headers $authHeader -ContentType "application/json; charset=utf-8" -Body $bytes
 }
 
 function New-Bucket([string]$key, [int]$count, $first, $last) {

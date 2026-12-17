@@ -47,6 +47,9 @@ setup.template.enabled: false
 
 output.elasticsearch:
   hosts: ["http://elasticsearch:9200"]
+  # Nalog sa pravom samo da dodaje događaje u travelplanner-audit-* (ne može ih čitati ni brisati)
+  username: "tp_filebeat"
+  password: "${FILEBEAT_PASSWORD}"
   index: "travelplanner-audit-%{+yyyy.MM.dd}"
 
 logging.level: warning

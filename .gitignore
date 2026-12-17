@@ -18,3 +18,5 @@ packages/
 TravelPlannerApp/pkg/
 TravelPlannerApp/*.sfproj.user
 TravelPlannerApp.slnLaunch.user
+siem/.env
+*.patch

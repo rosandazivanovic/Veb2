@@ -2,9 +2,14 @@
 # Pokretanje:  docker compose up -d     Zaustavljanje:  docker compose down
 # Kibana: http://localhost:5601         Elasticsearch: http://localhost:9200
 #
-# Napomena: bezbjednost Elastica je ovdje namjerno isključena (xpack.security.enabled=false)
-# jer radi samo na lokalnom računaru. Zato su portovi vezani samo za 127.0.0.1: Elasticsearch i
-# Kibana nisu dostupni drugim računarima u mreži. U produkciji bi bila uključena (TLS, lozinke, uloge).
+# Bezbjednost: uključena je prijava korisnika i uloge (xpack.security). Lozinke su u siem/.env (nije u gitu,
+# napravi ga skriptom .\new-env.ps1). Svaka komponenta ima svoj nalog sa najmanjim potrebnim pravima:
+#   tp_filebeat  samo dodaje audit događaje (ne može ih čitati ni brisati),
+#   tp_detector  čita audit događaje i dodaje alarme (run-detections.ps1),
+#   tp_analyst   samo čita u Kibani (ugrađena uloga viewer),
+#   elastic      administrator (podešavanje), kibana_system interni nalog Kibane.
+# Portovi su i dalje vezani samo za 127.0.0.1. TLS nije uključen jer sve radi na jednom računaru;
+# u produkciji bi se uključio i on.
 
 services:
   elasticsearch:
@@ -12,7 +17,9 @@ services:
     container_name: tp-elasticsearch
     environment:
       - discovery.type=single-node
-      - xpack.security.enabled=false
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:?Nedostaje siem/.env - pokreni .\new-env.ps1}
       - ES_JAVA_OPTS=-Xms1g -Xmx1g
     mem_limit: 2g
     ports:
@@ -20,7 +27,7 @@ services:
     volumes:
       - es-data:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      test: ["CMD-SHELL", "curl -s -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -30,18 +37,31 @@ services:
     container_name: tp-kibana
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${KIBANA_SYSTEM_PASSWORD}
+      # Ključ za šifrovanje sačuvanih objekata i sesija (najmanje 32 znaka)
+      - XPACK_SECURITY_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
+      - XPACK_REPORTING_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
     mem_limit: 1g
     ports:
       - "127.0.0.1:5601:5601"
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      # es-setup postavlja lozinku naloga kibana_system
+      es-setup:
+        condition: service_completed_successfully
 
-  # Jednokratno: ILM politika (brisanje nakon 30 dana) i šablon za indeks alarma. Vidi setup/setup.sh.
+  # ILM politika, šabloni indeksa, uloge i nalozi. Vidi setup/setup.sh.
   es-setup:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
     container_name: tp-es-setup
     restart: "no"
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - KIBANA_SYSTEM_PASSWORD=${KIBANA_SYSTEM_PASSWORD}
+      - FILEBEAT_PASSWORD=${FILEBEAT_PASSWORD}
+      - TP_DETECTOR_PASSWORD=${TP_DETECTOR_PASSWORD}
+      - TP_ANALYST_PASSWORD=${TP_ANALYST_PASSWORD}
     # tr uklanja Windows kraj reda (CRLF), da skripta radi i kada je git na Windowsu pretvori u CRLF
     entrypoint: ["bash", "-c", "tr -d '\\r' < /setup/setup.sh | bash"]
     volumes:
@@ -55,6 +75,8 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
     container_name: tp-kibana-setup
     restart: "no"
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
     entrypoint: ["bash", "-c", "tr -d '\\r' < /setup/kibana-setup.sh | bash"]
     volumes:
       - ./setup:/setup:ro
@@ -70,6 +92,8 @@ services:
     user: root
     # --strict.perms=false: konfiguracija dolazi sa Windows foldera, pa Linux ne vidi "ispravne" dozvole
     command: filebeat -e --strict.perms=false
+    environment:
+      - FILEBEAT_PASSWORD=${FILEBEAT_PASSWORD}
     volumes:
       - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
       # Folder u koji servisi upisuju audit događaje (Audit:LogDirectory), samo za čitanje
