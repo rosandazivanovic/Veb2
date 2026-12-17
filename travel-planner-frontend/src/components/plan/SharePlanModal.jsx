@@ -11,10 +11,28 @@ export default function SharePlanModal({ planId, onClose }) {
     const [copied, setCopied] = useState(false);
     const [form, setForm] = useState(createShareModel());
     const [error, setError] = useState('');
+    const [revokeStep, setRevokeStep] = useState('idle'); // idle | confirm | working
+    const [revokeInfo, setRevokeInfo] = useState('');
 
     const shareUrl = shareData
         ? `${window.location.origin}/shared/${shareData.token}`
         : null;
+
+    // Opoziv svih postojećih linkova plana (npr. link je poslan pogrešnoj osobi). Potvrda je u samom prozoru.
+    const handleRevoke = async () => {
+        setRevokeStep('working');
+        setError('');
+        setRevokeInfo('');
+        try {
+            const res = await sharedPlanService.revokeAll(planId);
+            const n = res.data?.revoked ?? 0;
+            setRevokeInfo(n > 0 ? `Opozvano linkova: ${n}. Više ne rade.` : 'Plan nema aktivnih linkova.');
+        } catch (err) {
+            setError(getErrorMessage(err, 'Greška pri opozivu linkova'));
+        } finally {
+            setRevokeStep('idle');
+        }
+    };
 
     const handleGenerate = async () => {
         setLoading(true);
@@ -127,10 +145,33 @@ export default function SharePlanModal({ planId, onClose }) {
                         </div>
 
                         {error && <div className="error-message" style={{ marginTop: '0.75rem', marginBottom: 0 }}>{error}</div>}
+                        {revokeInfo && <p style={{ marginTop: '0.75rem', marginBottom: 0, fontSize: '0.85rem', color: 'var(--success)' }}>{revokeInfo}</p>}
                         <div style={{
-                            display: 'flex', justifyContent: 'flex-end', gap: '0.75rem',
+                            display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem',
                             marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--line)'
                         }}>
+                            <div style={{ marginRight: 'auto', fontSize: '0.8rem' }}>
+                                {revokeStep === 'confirm' ? (
+                                    <span style={{ color: 'var(--muted)' }}>
+                                        Opozvati sve linkove?{' '}
+                                        <button type="button" onClick={handleRevoke}
+                                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--danger)', fontWeight: 700 }}>
+                                            Da
+                                        </button>
+                                        {' / '}
+                                        <button type="button" onClick={() => setRevokeStep('idle')}
+                                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted)', fontWeight: 700 }}>
+                                            Ne
+                                        </button>
+                                    </span>
+                                ) : (
+                                    <button type="button" disabled={revokeStep === 'working'}
+                                        onClick={() => { setRevokeInfo(''); setRevokeStep('confirm'); }}
+                                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--danger)', textDecoration: 'underline' }}>
+                                        {revokeStep === 'working' ? 'Opoziv...' : 'Opozovi postojeće linkove'}
+                                    </button>
+                                )}
+                            </div>
                             <button onClick={onClose} className="btn-secondary">Otkaži</button>
                             <button onClick={handleGenerate} disabled={loading} className="btn-primary">
                                 {loading ? 'Generisanje...' : 'Generiši link'}

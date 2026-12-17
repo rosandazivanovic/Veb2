@@ -52,6 +52,22 @@ namespace TravelService.Services
             };
         }
 
+        /// <summary>
+        /// Opoziva sve linkove plana: brišu se iz baze i iz keša tokena, pa ih odmah odbijaju i TravelService
+        /// i ExpenseService/ChecklistService (oni pitaju TravelService za svaki zahtjev). Vraća broj opozvanih linkova.
+        /// </summary>
+        public async Task<int> RevokeAllForPlan(int planId)
+        {
+            var links = await _context.SharedPlans.Where(s => s.TravelPlanId == planId).ToListAsync();
+            if (links.Count > 0)
+            {
+                _context.SharedPlans.RemoveRange(links);
+                await _context.SaveChangesAsync();
+            }
+            await _tokenCache.RemoveByPlanIdAsync(planId);
+            return links.Count;
+        }
+
         public async Task<(TravelPlan? plan, string? accessType, List<ChecklistItemDto> checklist)> GetByToken(string token)
         {
             var shared = await _context.SharedPlans
@@ -93,4 +109,4 @@ namespace TravelService.Services
             }
         }
     }
-}
+}

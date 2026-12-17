@@ -48,7 +48,9 @@ $rules = @(
     @{ Id = "R12"; Name = "Servis ne šalje događaje (nema heartbeata)";                    Severity = "VISOKA";  Mitre = "T1562.006";        Kind = "silent";   GroupBy = "Service";  Threshold = 1; LookbackMinutes = 1440; CountLabel = "min bez heartbeata" },
     # R13: na isti nalog najmanje 3 neuspjele prijave, pa uspješna (moguće pogođena lozinka).
     @{ Id = "R13"; Name = "Uspješna prijava nakon niza neuspjelih";                        Severity = "SREDNJA"; Mitre = "T1110 / T1078";    Kind = "success_after_fail"; GroupBy = "Subject"; Threshold = 3; CountLabel = "neuspjelih pa uspjeh" },
-    @{ Id = "R14"; Name = "Neobrađena greška u servisu";                                   Severity = "SREDNJA"; Mitre = "T1499 dostupnost"; Action = "service.error";           Outcome = $null;     GroupBy = "Service";  Threshold = 1 }
+    @{ Id = "R14"; Name = "Neobrađena greška u servisu";                                   Severity = "SREDNJA"; Mitre = "T1499 dostupnost"; Action = "service.error";           Outcome = $null;     GroupBy = "Service";  Threshold = 1 },
+    # R15: gateway je odbio zahtjeve jer je klijent prešao ograničenje (napad je usporen, ali i dalje traje).
+    @{ Id = "R15"; Name = "Prekoračeno ograničenje broja zahtjeva (429 na gateway-u)";      Severity = "SREDNJA"; Mitre = "T1110 / T1499";    Action = "gateway.rate_limited";    Outcome = $null;     GroupBy = "ClientIp"; Threshold = 5 }
 )
 
 function Invoke-Es([string]$Method, [string]$Path, $BodyObject) {

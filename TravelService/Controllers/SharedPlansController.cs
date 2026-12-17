@@ -46,6 +46,27 @@ namespace TravelService.Controllers
             return Ok(result);
         }
 
+        // Opoziv: svi linkovi plana prestaju važiti odmah (npr. link je poslan pogrešnoj osobi ili je procurio).
+        [HttpDelete("{planId:int}")]
+        [Authorize]
+        public async Task<IActionResult> RevokeAll(int planId)
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "user";
+
+            var plan = await _travelPlanService.GetById(planId, userId, role);
+            if (plan == null)
+            {
+                HttpContext.Audit().Log(AuditActions.ShareRevoke, AuditOutcome.Denied, $"planId:{planId}", "not_found_or_not_owner");
+                return NotFound(new { message = "Plan putovanja nije pronađen." });
+            }
+
+            var count = await _service.RevokeAllForPlan(planId);
+            HttpContext.Audit().Log(AuditActions.ShareRevoke, AuditOutcome.Success, $"planId:{planId}",
+                $"revoked:{count};{HttpContext.AccessVia()}");
+            return Ok(new { revoked = count });
+        }
+
         [HttpGet("{token}")]
         public async Task<IActionResult> GetByToken(string token)
         {
@@ -102,4 +123,4 @@ namespace TravelService.Controllers
             });
         }
     }
-}
+}

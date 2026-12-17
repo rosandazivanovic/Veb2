@@ -22,6 +22,7 @@ Napadi za provjeru: `siem/detections/simulate-attacks.ps1` (vidi komentar na vrh
 | R12 | Servis ne šalje događaje | posljednji `service.heartbeat` servisa stariji od 5 min (servis je slao heartbeat u zadnjih 24 h) | Visoka | T1562.006 (ometanje logovanja) |
 | R13 | Uspješna prijava nakon niza neuspjelih | ≥ 3 `auth.login` sa `failure` za isti `Subject`, a poslije prve od njih `auth.login` sa `success` | Srednja | T1110, T1078 |
 | R14 | Neobrađena greška u servisu | ≥ 1 `service.error` za isti `Service` | Srednja | T1499 (dostupnost) |
+| R15 | Prekoračeno ograničenje zahtjeva | ≥ 5 `gateway.rate_limited` sa iste `ClientIp` | Srednja | T1110, T1499 |
 
 Pragovi su izabrani za ovu aplikaciju (mali broj korisnika). U stvarnom okruženju se podešavaju
 prema uobičajenom saobraćaju, da se izbjegnu lažni alarmi.
@@ -53,6 +54,7 @@ AuditAction : "gateway.upstream_error"                             (R11)
 AuditAction : "service.heartbeat"                                  (R12, posljednji po servisu)
 AuditAction : "auth.login" and Subject : "<email>"                  (R13)
 AuditAction : "service.error"                                      (R14)
+AuditAction : "gateway.rate_limited"                               (R15)
 ```
 
 Za pregled jednog zahtjeva kroz sve servise: `CorrelationId : "<id>"`.

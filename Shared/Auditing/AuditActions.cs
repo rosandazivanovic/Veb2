@@ -31,11 +31,13 @@ namespace TravelPlanner.Auditing
         public const string ChecklistUpdate = "checklist.update";
         public const string ChecklistDelete = "checklist.delete";
         public const string ShareCreate = "share.create";
+        public const string ShareRevoke = "share.revoke";
         public const string ShareAccess = "share.access";
         public const string ShareWrite = "share.write";
         public const string InternalSecretFailure = "internal.secret_failure";
         public const string GatewayBlockedInternal = "gateway.blocked_internal";
         public const string GatewayUpstreamError = "gateway.upstream_error";
+        public const string GatewayRateLimited = "gateway.rate_limited";
 
         // Zdravlje servisa: neobradjena greska (HTTP 5xx) i periodicni znak zivota za pravilo R12.
         public const string ServiceError = "service.error";

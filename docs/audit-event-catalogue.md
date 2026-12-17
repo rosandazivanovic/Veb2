@@ -44,6 +44,7 @@ da se isti token može prepoznati u više događaja.
 | `plan.export_pdf` | travel | success, failure, denied | Izvlačenje podataka (data exfiltration) |
 | `share.create` | travel | success, denied | Neovlašteno dijeljenje tuđeg plana |
 | `share.access` | travel, expense, checklist | success, failure | Pogađanje tokena dijeljenih linkova (i preko `X-Shared-Token` na destinacije, aktivnosti, troškove i listu) |
+| `share.revoke` | travel | success, denied | Vlasnik je opozvao sve linkove plana (`Detail`: `revoked:<broj>`); `denied` = tuđi plan |
 | `share.write` | travel | success | Izmjene podataka preko dijeljenog linka sa pravom izmjene |
 | `activity.create`, `activity.update`, `activity.delete` | travel | success, denied | Ko je dodao, izmijenio ili obrisao aktivnost |
 | `destination.create`, `destination.update`, `destination.delete` | travel | success, denied | Isto za destinacije |
@@ -52,6 +53,7 @@ da se isti token može prepoznati u više događaja.
 | `internal.secret_failure` | travel, expense, checklist | denied | Direktan poziv servisa mimo gateway-a sa pogrešnom internom tajnom |
 | `gateway.blocked_internal` | gateway | denied | Pokušaj pozivanja internog endpointa kroz gateway (`access-check`, `internal/by-user`, `expenses/total`, `/api/internal/*`, brisanje svih troškova/stavki plana); gateway vraća 404 |
 | `gateway.upstream_error` | gateway | failure | Servis iza gateway-a vratio 5xx (nedostupan, timeout 504) |
+| `gateway.rate_limited` | gateway | denied | Klijent (IP) je prešao ograničenje zahtjeva u minuti; odgovor 429. `Detail`: `group:<grupa>;limit:<n>/min`, grupa je auth, share, pdf ili general. Granice su u `RateLimiting` u appsettings gateway-a |
 | `service.error` | user, travel, expense, checklist | failure | Neobrađen izuzetak ili odgovor 5xx u samom servisu. `Detail`: tip izuzetka (npr. `DbUpdateException<SqlException`) ili `http_503`; poruka izuzetka se ne upisuje jer može sadržati podatke |
 | `service.heartbeat` | svi | success | Znak života svakih 60 s (`Audit:HeartbeatSeconds`, 0 = isključeno), `Detail`: `uptime_min:<n>`. Kad prestane stizati, okida R12 (servis pao ili logovi ne stižu) |
 

@@ -30,6 +30,7 @@ namespace ApiGateway
                           .WithExposedHeaders(CorrelationHeader.Name));
             });
 
+            services.AddGatewayRateLimiting(_configuration);
             services.AddReverseProxy().LoadFromConfig(_configuration.GetSection("ReverseProxy"));
         }
 
@@ -38,8 +39,10 @@ namespace ApiGateway
             app.UseCorrelationId(trustIncoming: false);
             app.UseCors("AllowFrontend");
             app.UseGatewaySecurity();
+            // Poslije CORS-a, da i odgovor 429 ima CORS zaglavlja (frontend može pročitati poruku).
+            app.UseRateLimiter();
             app.UseRouting();
             app.UseEndpoints(endpoints => endpoints.MapReverseProxy());
         }
     }
-}
+}

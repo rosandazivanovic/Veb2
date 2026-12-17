@@ -17,6 +17,10 @@
       BruteForce      R1, R3  8 pogrešnih lozinki redom
       ParallelBrute   R1, R3  20 pogrešnih lozinki ISTOVREMENO (najviše 5 smije doći do provjere lozinke)
       SuccessAfterFail R13 3 pogrešne lozinke za -Email, pa ispravna (kao da je napadač pogodio lozinku)  (-Email -Password)
+      RateLimit       R15, R2 40 prijava zaredom sa iste IP; gateway propušta 30 u minuti, ostale odbija sa 429
+
+  U scenariju All prije ParallelBrute i RateLimit skripta čeka po 61 s, da ograničenje gateway-a (30 prijava u minuti
+  po IP adresi) ne pomiješa rezultate scenarija.
 
   R12 (servis ne šalje heartbeat) i R14 (neobrađena greška) se ne simuliraju skriptom: za R12 zaustavi Filebeat
   ili servis na 5+ minuta, za R14 zaustavi SQL Server servis i otvori listu planova (vidi docs/detection-rules.md).
@@ -33,7 +37,7 @@
 param(
     [ValidateSet("All", "MassPdf", "Forbidden", "RoleChange", "ShareGuess", "ShareGuessApi", "BadToken",
                  "BadTokenExpense", "InternalProbe", "InternalBypass", "Spraying", "BruteForce", "ParallelBrute",
-                 "SuccessAfterFail")]
+                 "SuccessAfterFail", "RateLimit")]
     [string]$Scenario = "All",
     [string]$Gateway = "http://localhost:5000",
     [string]$ReverseProxy = "http://localhost:19081/TravelPlannerApp",
@@ -215,6 +219,20 @@ function Success-After-Fail {
     Write-Host "  (očekivano: 401, 401, 401, pa 200; nalog se ne zaključava jer je granica 5)"
 }
 
+function Rate-Limit {
+    Write-Host "`n== Ograničenje broja zahtjeva: 40 prijava zaredom (R15) =="
+    $codes = 1..40 | ForEach-Object {
+        Send "POST" "$Gateway/api/auth/login" @{ email = "limit$_@example.com"; password = "pogresno" } @{}
+    }
+    $codes | Group-Object | Sort-Object Name | ForEach-Object { Write-Host ("  HTTP {0}: {1}x" -f $_.Name, $_.Count) }
+    Write-Host "  (očekivano: do 30x 401, ostalo 429 sa gateway-a; ako su prije toga bile prijave u istoj minuti, 429 dolazi ranije)"
+}
+
+function Pause-RateLimit {
+    Write-Host "`n   ... čekam 61 s da se resetuje ograničenje prijava na gateway-u ..." -ForegroundColor DarkGray
+    Start-Sleep -Seconds 61
+}
+
 switch ($Scenario) {
     "MassPdf"         { Mass-Pdf }
     "Forbidden"       { Forbidden }
@@ -229,11 +247,14 @@ switch ($Scenario) {
     "BruteForce"      { Brute-Force }
     "ParallelBrute"   { Parallel-Brute }
     "SuccessAfterFail" { Success-After-Fail }
+    "RateLimit"       { Rate-Limit }
     "All" {
         Mass-Pdf; Forbidden; Role-Change; Success-After-Fail
         Share-Guess; Share-Guess-Api; Bad-Token; Bad-Token-Expense
         Internal-Probe; Internal-Bypass
-        Spraying; Brute-Force; Parallel-Brute
+        Spraying; Brute-Force
+        Pause-RateLimit; Parallel-Brute
+        Pause-RateLimit; Rate-Limit
     }
 }
 Write-Host "`nGotovo. Pričekaj 10-ak sekundi pa pokreni .\run-detections.ps1"
