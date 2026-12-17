@@ -21,10 +21,11 @@ api.interceptors.response.use(
         if (error.response?.status === 401 && !isAuthRequest && !error.config?.skipAuthRedirect) {
             storage.remove('token');
             storage.remove('user');
-            window.location.href = '/login';
+            // Token je istekao ili više ne važi (npr. promijenjena uloga): prijava pokazuje objašnjenje.
+            window.location.href = '/login?sesija=istekla';
         }
         return Promise.reject(error);
     }
 );
 
-export default api;
+export default api;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import authService from '../services/authService';
 import { getErrorMessage } from '../utils/apiError';
@@ -11,6 +11,8 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const { login } = useAuth();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const sessionExpired = searchParams.get('sesija') === 'istekla';
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -65,6 +67,10 @@ export default function LoginPage() {
                         Prijavite se na vaš Travel Planner nalog
                     </p>
                 </div>
+
+                {sessionExpired && !serverError && (
+                    <div className="error-message">Sesija je istekla. Prijavite se ponovo.</div>
+                )}
 
                 {serverError && (
                     <div className="error-message">{serverError}</div>

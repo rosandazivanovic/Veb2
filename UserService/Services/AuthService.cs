@@ -90,11 +90,13 @@ namespace UserService.Services
                 issuer: _config["Jwt:Issuer"],
                 audience: _config["Jwt:Audience"],
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(24),
+                // Kraći rok (zadano 60 min, Jwt:ExpiresMinutes): uloga je upisana u token, pa promjena uloge
+                // ili brisanje naloga važi najkasnije kad token istekne (ranije tek nakon 24 h).
+                expires: DateTime.UtcNow.AddMinutes(Math.Clamp(_config.GetValue("Jwt:ExpiresMinutes", 60), 5, 1440)),
                 signingCredentials: creds
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }
-}
+}

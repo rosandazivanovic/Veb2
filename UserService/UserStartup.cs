@@ -26,17 +26,7 @@ namespace UserService
         {
             services.AddAuditing(_configuration, "user");
 
-            var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                                  ?? Array.Empty<string>();
-
-            services.AddCors(options =>
-            {
-                options.AddPolicy("AllowFrontend", policy =>
-                    policy.WithOrigins(allowedOrigins)
-                          .AllowAnyHeader()
-                          .AllowAnyMethod()
-                          .AllowCredentials());
-            });
+            // CORS je samo na gateway-u: preglednik nikad ne poziva servis direktno.
 
             services.AddDbContext<UserDbContext>(options =>
                 options.UseSqlServer(_configuration.GetConnectionString("DefaultConnection")));
@@ -79,7 +69,6 @@ namespace UserService
         {
             app.UseCorrelationId(trustIncoming: true);
             app.UseAccessDeniedAudit();
-            app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();
             app.UseAuthorization();
@@ -94,4 +83,4 @@ namespace UserService
             }
         }
     }
-}
+}

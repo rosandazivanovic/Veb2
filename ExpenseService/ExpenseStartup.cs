@@ -23,17 +23,7 @@ namespace ExpenseService
         {
             services.AddAuditing(_configuration, "expense");
 
-            var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                                 ?? Array.Empty<string>();
-
-            services.AddCors(options =>
-            {
-                options.AddPolicy("AllowFrontend", policy =>
-                    policy.WithOrigins(allowedOrigins)
-                          .AllowAnyHeader()
-                          .AllowAnyMethod()
-                          .AllowCredentials());
-            });
+            // CORS je samo na gateway-u: preglednik nikad ne poziva servis direktno.
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(_configuration.GetConnectionString("DefaultConnection")));
@@ -81,11 +71,10 @@ namespace ExpenseService
         {
             app.UseCorrelationId(trustIncoming: true);
             app.UseAccessDeniedAudit();
-            app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllers());
         }
     }
-}
+}

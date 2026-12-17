@@ -32,7 +32,8 @@
       <!-- This endpoint is used by the communication listener to obtain the port on which to 
            listen. Please note that if your service is partitioned, this port is shared with 
            replicas of different partitions that are placed in your code. -->
-      <Endpoint Protocol="http" Name="ServiceEndpoint" Type="Input" Port="8398" />
+      <!-- Internal: servis je dostupan samo unutar klastera (gateway ga zove preko reverse proxy-ja). Port dodjeljuje SF. -->
+      <Endpoint Protocol="http" Name="ServiceEndpoint" Type="Internal" />
     </Endpoints>
   </Resources>
-</ServiceManifest>
+</ServiceManifest>

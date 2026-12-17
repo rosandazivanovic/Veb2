@@ -23,8 +23,9 @@
   <Resources>
     <Endpoints>
       <!-- Port dodjeljuje SF dinamički; API Gateway zna adresu via Naming Service -->
-      <Endpoint Protocol="http" Name="ServiceEndpoint" Type="Input" />
+      <!-- Internal: servis je dostupan samo unutar klastera (gateway ga zove preko reverse proxy-ja). -->
+      <Endpoint Protocol="http" Name="ServiceEndpoint" Type="Internal" />
     </Endpoints>
   </Resources>
 
-</ServiceManifest>
+</ServiceManifest>

@@ -27,17 +27,7 @@ namespace TravelService
         {
             services.AddAuditing(_configuration, "travel");
 
-            var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                                  ?? Array.Empty<string>();
-
-            services.AddCors(options =>
-            {
-                options.AddPolicy("AllowFrontend", policy =>
-                    policy.WithOrigins(allowedOrigins)
-                          .AllowAnyHeader()
-                          .AllowAnyMethod()
-                          .AllowCredentials());
-            });
+            // CORS je samo na gateway-u: preglednik nikad ne poziva servis direktno.
 
             services.AddHttpClient("ExpenseService", c =>
             {
@@ -98,11 +88,10 @@ namespace TravelService
         {
             app.UseCorrelationId(trustIncoming: true);
             app.UseAccessDeniedAudit();
-            app.UseCors("AllowFrontend");
             app.UseRouting();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllers());
         }
     }
-}
+}
