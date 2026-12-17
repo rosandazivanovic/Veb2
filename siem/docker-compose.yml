@@ -50,6 +50,20 @@ services:
       elasticsearch:
         condition: service_healthy
 
+  # Uvoz dashboarda, Data View-ova i sačuvane pretrage iz setup/kibana-objects.ndjson (vidi setup/kibana-setup.sh).
+  kibana-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: tp-kibana-setup
+    restart: "no"
+    entrypoint: ["bash", "-c", "tr -d '\\r' < /setup/kibana-setup.sh | bash"]
+    volumes:
+      - ./setup:/setup:ro
+    depends_on:
+      kibana:
+        condition: service_started
+      es-setup:
+        condition: service_completed_successfully
+
   filebeat:
     image: docker.elastic.co/beats/filebeat:8.15.3
     container_name: tp-filebeat

@@ -6,12 +6,20 @@ upisuju u `C:\TravelPlannerLogs\audit-*.json` i šalje ih u Elasticsearch, a Kib
 ## Pokretanje
 1. Pokreni Docker Desktop (čekaj "Engine running").
 2. U ovom folderu: `docker compose up -d`
-   (kratkotrajni kontejner `tp-es-setup` jednom podesi brisanje podataka nakon 30 dana i indeks alarma, pa se ugasi)
+   (kratkotrajni kontejner `tp-es-setup` podesi brisanje podataka nakon 30 dana i indeks alarma, a
+   `tp-kibana-setup` uveze Kibana objekte iz `setup/kibana-objects.ndjson`; oba se zatim ugase)
 3. Sačekaj 1 do 2 minute, pa otvori http://localhost:5601 (Kibana).
-4. Jednom napravi Data View: Kibana, Stack Management, Data Views, Create data view:
-   naziv `travelplanner-audit-*`, vremensko polje `@timestamp`.
+4. Sve je već napravljeno, ništa se ne podešava ručno:
+   - Data View-ovi **TravelPlanner Audit** (`travelplanner-audit-*`) i **TravelPlanner Alarmi** (`travelplanner-alerts-*`);
+   - dashboard **TravelPlanner SIEM** (neuspjele prijave kroz vrijeme, događaji po tipu, odbijeni zahtjevi po IP,
+     alarmi po pravilu, heartbeat servisa);
+   - sačuvana pretraga **Audit pregled** u Discoveru.
 5. Otvori **Discover**: tu su svi događaji. Pretraga po korisniku, akciji ili `CorrelationId`.
-6. Za alarme napravi još jedan Data View: `travelplanner-alerts-*`, vremensko polje `@timestamp`.
+   Heartbeat stvara 5 zapisa u minuti; za lakši pregled dodaj `not AuditAction : "service.heartbeat"`.
+
+Ako u Kibani izmijeniš dashboard i želiš da izmjena ostane u repozitoriju: Stack Management, Saved objects,
+označi četiri objekta, Export (sa related objects), pa sadržaj snimi u `setup/kibana-objects.ndjson`.
+Provjera uvoza: `docker logs tp-kibana-setup`.
 
 ## Detekcija
 Iz foldera `detections`:
